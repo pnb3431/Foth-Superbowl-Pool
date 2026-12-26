@@ -53,6 +53,10 @@ await expect('Super Bowl: a claim count cannot start above 1', false, () => setD
 await expect("Super Bowl: visitor cannot read someone else's claim count", false, () => getDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'claimCounts', 'someone-else')));
 await expect('Super Bowl: visitor can read their own claim count', true, async () => (await getDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'claimCounts', user.uid))).exists() ? 'has a count' : 'none yet');
 
+const PAY = ['artifacts', 'foth-superbowl-pool', 'private', 'data', 'years', year, 'payments'];
+await expect('Super Bowl: visitor cannot read payments', false, () => getDocs(collection(db, ...PAY)));
+await expect('Super Bowl: visitor cannot add a payment', false, () => setDoc(doc(db, ...PAY, 'venmo-rulecheck'), { status: 'matched' }));
+
 results.forEach(r => console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.label} — expected ${r.expected}, got ${r.got}${r.detail ? ` (${r.detail})` : ''}`));
 console.log(`\n${results.filter(r => r.ok).length}/${results.length} as expected`);
 await auth.signOut();

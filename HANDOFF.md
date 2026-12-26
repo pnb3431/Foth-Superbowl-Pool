@@ -1,11 +1,11 @@
 # Handoff, 2026-12-26
 
 Task: Add the automatic payment tracking planned for the Packer pools to the Super Bowl pool.
-Outputs: Built, not live or committed: pay screen with a code after claiming, the payment receiver, matching, the commissioner's Payments window, the Gmail watcher script and its setup steps; 41 tests.
-Completed: `npm test` 41/41, lint clean, build works. On the demo copy at phone and desktop size: claiming three squares showed "You owe $40" with a code and filled-in Venmo and PayPal links; marking them paid showed "You're all paid"; in Payments, Mark paid and Done saved what they should.
+Outputs: Live and on `main`: pay screen with a code after claiming, the payment receiver, matching, the commissioner's Payments window, the commissioner-only payments rule (Packer project `525dd83`); the Gmail watcher script and its setup steps are in `dev/gmail-watcher/`; 41 tests.
+Completed: `npm test` 41/41, lint clean. Demo copy at phone and desktop size: claiming showed "You owe $40" with a code and filled-in pay links, then "You're all paid"; Mark paid and Done in Payments saved what they should. Live: page loads with no errors, rules check 20/20 (a visitor can't read or add payments), the receiver answers and refuses without its password.
 Decisions: 1–4
-Open issues: Nothing is live. Needs Pete's OK to publish, the rule deployed from the Packer project (edited there, uncommitted), two Netlify settings, and the Gmail script installed by Pete. Never run against real email or the real database. See OPEN_LIST.md.
-Next action: Ask Pete for the go-ahead to save and publish, then walk him through `dev/gmail-watcher/SETUP.md`.
+Open issues: Not switched on: needs `PAYMENT_HOOK_SECRET` in Netlify, a republish, and the Gmail watcher installed by Pete. Never run against real email or the real database. Another session changed the score job on 2026-12-26 ("fresh copy with the new key"), so the Firebase key may be fixed; not confirmed here. See OPEN_LIST.md.
+Next action: Walk Pete through `dev/gmail-watcher/SETUP.md`, then watch a real payment mark a test square.
 
 ## Good to know
 

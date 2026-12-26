@@ -20,10 +20,13 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 - **Hand-typed scores and Sync ESPN not seen during a real game.** Covered by `npm test` and the demo copy only.
   Check: during the game, correct a finished quarter by hand; 10 minutes later it is unchanged.
 
-## Automatic payment tracking (built 2026-12-26, not live yet)
+## Automatic payment tracking (live 2026-12-26, not switched on)
 
-- **Not live.** The site, the new database rule (in `~/foth-packer-pools/firestore.rules`, not committed or deployed) and the Gmail watcher all wait on Pete. Steps: `dev/gmail-watcher/SETUP.md`.
-  Check: the live site shows "You owe" after a claim, and Payments appears in the commissioner panel.
+- **Not switched on.** The site and the database rule are live, so the pay screen and the Payments window work. Nothing is marked by itself until Pete adds `PAYMENT_HOOK_SECRET` in Netlify (the live receiver answers "Payment tracking is not set up" until then), republishes, and installs the Gmail watcher. Steps: `dev/gmail-watcher/SETUP.md`.
+  Check: `curl -X POST https://fothsuperbowlpool.netlify.app/api/payment` answers "Not allowed" instead of "not set up"; then step 3 of the setup file.
+
+- **The pay screen and Payments window haven't been seen on the live site.** They need a real claim and Pete's login. Checked live: the page loads with no errors, and a visitor can't read or add payments (rules check 20/20).
+  Check: claim a square on the live site from a phone: "You owe" appears with a code. Log in: Payments opens and says no payments yet.
 
 - **Never run against real email or the real database.** The matching and the email reading are covered by `npm test` using the wording of real Venmo and PayPal emails from Pete's Gmail; both screens were used on the demo copy with made-up payments. The receiver was only run as far as its password check.
   Check: step 3 of `dev/gmail-watcher/SETUP.md` (a real payment with the code turns a test square Paid).
