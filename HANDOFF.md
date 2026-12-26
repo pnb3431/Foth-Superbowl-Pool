@@ -1,11 +1,11 @@
 # Handoff, 2026-12-26
 
-Task: Add the automatic payment tracking planned for the Packer pools to the Super Bowl pool.
-Outputs: Live and on `main`: pay screen with a code after claiming, the payment receiver, matching, the commissioner's Payments window, the commissioner-only payments rule (Packer project `525dd83`); the Gmail watcher script and its setup steps are in `dev/gmail-watcher/`; 41 tests.
-Completed: `npm test` 41/41, lint clean. Demo copy at phone and desktop size: claiming showed "You owe $40" with a code and filled-in pay links, then "You're all paid"; Mark paid and Done in Payments saved what they should. Live: page loads with no errors, rules check 20/20 (a visitor can't read or add payments), the receiver answers and refuses without its password.
-Decisions: 1–4
-Open issues: Switched on (site password, real Firebase key, Gmail watcher installed and run by Pete 2026-12-26), but no real payment has gone through it yet. See OPEN_LIST.md.
-Next action: Ask Pete whether a real test payment (step 3 of `dev/gmail-watcher/SETUP.md`) turned a test square Paid.
+Task: Add the automatic payment tracking planned for the Packer pools to the Super Bowl pool, publish it and switch it on.
+Outputs: Live and on `main`: pay screen with a code after claiming, the payment receiver, matching, the commissioner's Payments window, the commissioner-only payments rule (Packer project `525dd83`), the Gmail watcher (installed in Pete's Gmail) and its setup steps in `dev/gmail-watcher/`; 41 tests.
+Completed: `npm test` 41/41, lint clean. Both screens used on the demo copy at phone and desktop size. Live: page loads with no errors; rules check 20/20 (a visitor can't read or add payments); the receiver refuses a wrong password, accepts the right one and reads the real database; the real Firebase key is in Netlify; the Gmail script ran (its two labels exist in Pete's Gmail); the Venmo button's link shows the right payee, amount and code at Venmo in a browser.
+Decisions: 4
+Open issues: No real payment has gone through the chain yet. Pete's own tap on the Venmo button opened Venmo with nothing filled in, most likely because he can't pay himself. His test square is still on Grid 1. `pool-secret.local` (the Gmail-to-site password) is on this Mac only, on purpose. See OPEN_LIST.md.
+Next action: Ask Pete whether someone else has paid with the Venmo button; then check the email got the `Pool-Seen` label, the site received it, and the square turned Paid.
 
 ## Good to know
 

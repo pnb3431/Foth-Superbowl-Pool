@@ -34,8 +34,11 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 - **The watcher's "really from Venmo/PayPal" test is a guess at Gmail's wording.** It needs `dkim=pass` and the sender's domain in Gmail's authentication line. If that's wrong, every email lands under the Gmail label `Pool-Could-Not-Read` and nothing is marked.
   Check: after the first real payment, the email has the label `Pool-Seen`.
 
-- **The Venmo link filling in the amount and note hasn't been tapped on a phone.** It is Venmo's usual pay link.
-  Check: on a phone with Venmo, tap "Pay with Venmo": the amount and code are filled in.
+- **The Venmo button hasn't been seen filling in a payment on a phone.** Opened in a browser on 2026-12-26, the button's exact link showed Venmo's "Sign in to pay Peter Bailen $20.00" with the code as the note. On Pete's own phone the button opened Venmo and showed nothing, which fits Venmo not letting him pay himself (not confirmed).
+  Check: someone else taps "Pay with Venmo" on their phone: Venmo opens on a payment to Pete with the amount and code filled in.
+
+- **Pete's test square is still on Grid 1** (one square, unpaid, claimed 2026-12-26).
+  Check: log in → tap it → Remove from square, once testing is done.
 
 - **A household on two phones sees two totals.** Each phone shows what it claimed, with the same code. Either total, or both together, is matched.
   Check: none needed unless it confuses someone.
