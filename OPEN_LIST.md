@@ -20,6 +20,26 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 - **Hand-typed scores and Sync ESPN not seen during a real game.** Covered by `npm test` and the demo copy only.
   Check: during the game, correct a finished quarter by hand; 10 minutes later it is unchanged.
 
+## Game-day features (built 2026-12-26, branch `feat/game-day`)
+
+- **Not live yet.** Built and checked on the demo copy only; waiting for Pete's go-ahead to publish. No rules change is needed.
+  Check: the live page shows "Print this grid" under the board.
+
+- **Live score not seen against a real game.** Checked on the demo copy with a faked in-progress game (banner, red square, red numbers, "Leading" in Your squares). The real thing can't be seen until kickoff; a Packers or playoff game can't stand in because the site only looks up the Super Bowl's date and teams.
+  Check: during the game, the red banner shows the running score, and the red square matches the last digits of the score in the row and column for the period being played.
+
+- **Print not tried on a real printer or phone.** Printing the demo page to PDF from desktop Chrome gave one letter page with only the print sheet; with sample names the sheet was 9.2 inches tall (10.2 available). iPhone Safari and Android print dialogs are untested.
+  Check: press "Print this grid" on a computer and a phone; the preview is one page with every name readable.
+
+- **Who Owes What and Minimize not used with Pete's login.** On the demo copy the totals matched a hand tally ($930 owed across three grids, $600 to winners), Mark paid and Undo changed the grid's paid record, and Minimize left one bar.
+  Check: log in → Who owes what; "Owed to you" lists the people whose squares show unpaid, and after a period is scored the winner appears under "You owe". Mark one paid, reopen: they are gone, and the grid's winners list shows Paid.
+
+- **Zoom-in names checked by faking the zoom level in desktop Chrome**, not by pinching on a phone. Long names are cut off after four lines.
+  Check: on a phone, pinch in on the board; initials turn into names.
+
+- **People are matched by name** in Your squares, the finder and Who Owes What (emails are private). Two people with the same name are merged; a misspelled square is a separate person. Same as the Packer pool.
+  Check: none needed unless it bites; fix a spelling from the square's window while logged in.
+
 - **The 10-square limit slows a grab; it doesn't make one impossible.** A cleared browser or private window is a new visitor, and counts don't go down when the commissioner clears a square. Same as the Packer pool, left alone there on purpose.
   Check: none needed unless someone abuses it.
 

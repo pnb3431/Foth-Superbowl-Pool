@@ -12,9 +12,14 @@ import SquareFinder from './components/SquareFinder';
 import SquareGrid from './components/SquareGrid';
 import Modals from './components/Modals';
 import LoadingNotice from './components/LoadingNotice';
+import YourSquares from './components/YourSquares';
+import LiveBanner from './components/LiveBanner';
+import PrintSheet from './components/PrintSheet';
+import OwedModal from './components/OwedModal';
+import { useLiveGame } from './hooks/useLiveGame';
 import {
   PERIODS, PERIOD_LABELS, DEFAULT_GRIDS, emptyScores, shuffledNumbers, isRevealed, hasScore,
-  computeResults, soldCount, personKey, cleanName, formatMoney
+  computeResults, soldCount, personKey, cleanName, formatMoney, findLiveLeader, buildPeople, computeOwed
 } from './utils/pool';
 import { findSuperBowl, teamsFromEvent, finishedPeriodScores, scoresToWrite } from './utils/espn';
 import { confirmedOnly } from './utils/confirmed';
@@ -79,6 +84,17 @@ const untagged = { key: null, value: null };
 
 const _initParams = new URLSearchParams(window.location.search);
 
+// The people this phone or computer remembers ("Your squares"): names only, kept in the
+// browser's own storage, never in the database.
+const SAVED_PEOPLE = 'fothSuperBowlPool.me';
+const MAX_SAVED_PEOPLE = 12;
+const readSavedPeople = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(SAVED_PEOPLE));
+    return Array.isArray(list) ? list.filter(p => p?.key && p?.name).slice(0, MAX_SAVED_PEOPLE) : [];
+  } catch { return []; }
+};
+
 const readSavedClaimer = () => {
   try { return JSON.parse(localStorage.getItem(SAVED_CLAIMER)) || {}; } catch { return {}; }
 };
@@ -112,6 +128,8 @@ const App = () => {
   const [inspectedSquare, setInspectedSquare] = useState(null);
   const [finderQuery, setFinderQuery] = useState('');
   const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [showOwed, setShowOwed] = useState(false);
+  const [savedPeople, setSavedPeople] = useState(readSavedPeople);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const seeded = useRef({});
@@ -299,32 +317,38 @@ const App = () => {
     return [id, { ...grids[id], id, sold, revealed: isRevealed(grids[id]) }];
   })), [grids, squaresByGrid]);
 
-  // "Find my squares": everyone whose name matches, with their squares in every grid and what they've won.
+  // Everyone on the grids, by name, with their squares in every grid and what they've won.
+  const people = useMemo(() => buildPeople(GRID_IDS, grids, scores, squaresByGrid), [grids, scores, squaresByGrid]);
+
+  // "Find my squares": everyone whose name matches.
   const finderMatches = useMemo(() => {
     const query = personKey(finderQuery);
     if (query.length < 2) return [];
-    const people = {};
-    GRID_IDS.forEach(gridId => {
-      const gridResults = computeResults(grids[gridId], scores, squaresByGrid[gridId]);
-      Object.entries(squaresByGrid[gridId]).forEach(([squareId, square]) => {
-        const key = personKey(square.name);
-        if (!key.includes(query)) return;
-        if (!people[key]) people[key] = { key, displayName: cleanName(square.name), squares: [], winnings: 0 };
-        people[key].squares.push({ gridId, squareId: Number(squareId) });
-      });
-      PERIODS.forEach(p => {
-        const r = gridResults.periods[p];
-        if (r.status !== 'won') return;
-        const key = personKey(r.name);
-        if (people[key]) people[key].winnings += r.amount;
-      });
-    });
-    return Object.values(people).sort((a, b) => a.displayName.localeCompare(b.displayName)).slice(0, 6);
-  }, [finderQuery, grids, scores, squaresByGrid]);
+    return Object.values(people).filter(p => p.key.includes(query)).sort((a, b) => a.displayName.localeCompare(b.displayName)).slice(0, 6);
+  }, [finderQuery, people]);
+
+  // "Your squares": the people remembered on this device (shown even before they have a square).
+  const myPeople = useMemo(
+    () => savedPeople.map(saved => people[saved.key] || { key: saved.key, displayName: saved.name, squares: [], winnings: 0 }),
+    [savedPeople, people]
+  );
 
   const highlightedSquares = useMemo(() => new Set(
-    finderMatches.flatMap(p => p.squares.filter(s => s.gridId === currentGridId).map(s => s.squareId))
-  ), [finderMatches, currentGridId]);
+    [...finderMatches, ...myPeople].flatMap(p => p.squares.filter(s => s.gridId === currentGridId).map(s => s.squareId))
+  ), [finderMatches, myPeople, currentGridId]);
+
+  // Live score during the game, and the square that would win each grid if the period ended now.
+  // Display only: nothing is saved, and the recorded score replaces it as soon as it is in.
+  const live = useLiveGame(game, boardReady && !isLocked);
+  const leaders = useMemo(
+    () => Object.fromEntries(GRID_IDS.map(id => [id, findLiveLeader(grids[id], scores, squaresByGrid[id], live)])),
+    [grids, scores, squaresByGrid, live]
+  );
+
+  const owed = useMemo(
+    () => (isAdmin ? computeOwed(GRID_IDS, grids, scores, squaresByGrid, contactsByGrid) : null),
+    [isAdmin, grids, scores, squaresByGrid, contactsByGrid]
+  );
 
   const showToast = (msg, tone = 'success') => {
     clearTimeout(toastTimer.current);
@@ -341,6 +365,34 @@ const App = () => {
       console.error(err);
       showToast(errorMsg, 'error');
       return false;
+    }
+  };
+
+  const savePeople = (list) => {
+    setSavedPeople(list);
+    try { localStorage.setItem(SAVED_PEOPLE, JSON.stringify(list)); } catch { /* private window */ }
+  };
+
+  const rememberPerson = (name, { quiet = false } = {}) => {
+    const key = personKey(name);
+    if (!key || savedPeople.some(p => p.key === key)) return;
+    if (savedPeople.length >= MAX_SAVED_PEOPLE) {
+      if (!quiet) showToast(`This phone or computer already remembers ${MAX_SAVED_PEOPLE} people. Remove one first.`, 'error');
+      return;
+    }
+    savePeople([...savedPeople, { key, name: cleanName(name) }]);
+    if (!quiet) showToast(`${cleanName(name)} added to your squares`);
+  };
+
+  const forgetPerson = (key) => savePeople(savedPeople.filter(p => p.key !== key));
+
+  const copyText = async (text, doneMsg) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(doneMsg);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+      showToast("Couldn't copy to the clipboard", 'error');
     }
   };
 
@@ -405,6 +457,9 @@ const App = () => {
     const saving = batch.commit();
     setSelectedSquare(null);
     try { localStorage.setItem(SAVED_CLAIMER, JSON.stringify({ name: claimName, email: claimEmail })); } catch { /* private window */ }
+    // Remember whoever was just signed up on this device (a family often claims several
+    // names from one phone). Not for the commissioner, who claims for everybody.
+    if (!isAdmin) rememberPerson(claimName, { quiet: true });
     try {
       await saving;
       showToast(`Square #${squareId + 1} is yours!`);
@@ -523,6 +578,20 @@ const App = () => {
     }, "Error updating payout.");
   };
 
+  // Who Owes What: mark (or unmark) a list of wins paid, the same record as the Paid buttons.
+  const setWinsPaidOut = (wins, paid) => attempt(async () => {
+    const batch = writeBatch(db);
+    wins.forEach(w => batch.set(gridDoc(year, w.gridId), { paidOut: { [w.period]: paid } }, { merge: true }));
+    await batch.commit();
+    showToast(paid ? 'Marked paid' : 'Marked unpaid');
+  }, "Error updating payout.");
+
+  const openOwed = () => {
+    // On a bad connection the emails aren't in yet; the list would be wrong without them.
+    if (!GRID_IDS.every(id => contactsSnap[id]?.key === year)) return showToast("Still loading. Try again in a moment.", 'info');
+    setShowOwed(true);
+  };
+
   const pullTeamsFromEspn = async () => {
     if (!game?.date) return showToast("Set the game date first.", 'error');
     try {
@@ -597,7 +666,8 @@ const App = () => {
   const signupsOpen = !revealed && !isLocked;
 
   return (
-    <div className="min-h-screen text-slate-900 pb-24 font-sans selection:bg-gold selection:text-navy">
+    <>
+    <div className="min-h-screen text-slate-900 pb-24 font-sans selection:bg-gold selection:text-navy print:hidden">
       {toast && (
         <div role={toast.tone === 'error' ? 'alert' : 'status'} className={`fixed top-4 left-1/2 -translate-x-1/2 z-[300] w-[calc(100%-2rem)] max-w-md font-black px-5 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border-2 uppercase italic tracking-tight text-sm ${toastStyle.className}`}>
           <toastStyle.Icon size={22} className="shrink-0" /> {toast.msg}
@@ -621,7 +691,21 @@ const App = () => {
           </div>
         )}
 
+        <YourSquares
+          people={myPeople}
+          grids={grids}
+          gridIds={GRID_IDS}
+          currentGridId={currentGridId}
+          selectGrid={selectGrid}
+          topTeam={topTeam}
+          sideTeam={sideTeam}
+          leaders={leaders}
+          forgetPerson={forgetPerson}
+        />
+
         <GridPicker grids={gridSummaries} currentGridId={currentGridId} selectGrid={selectGrid} />
+
+        <LiveBanner live={live} leader={leaders[currentGridId]} grid={grid} topTeam={topTeam} sideTeam={sideTeam} />
 
         <GridStatus
           grid={grid}
@@ -659,6 +743,7 @@ const App = () => {
             updatePaymentLink={updatePaymentLink}
             copyEmails={copyEmails}
             startNextYear={startNextYear}
+            openOwed={openOwed}
           />
         )}
 
@@ -673,6 +758,10 @@ const App = () => {
           selectGrid={selectGrid}
           topTeam={topTeam}
           sideTeam={sideTeam}
+          leaders={leaders}
+          savedKeys={savedPeople.map(p => p.key)}
+          rememberPerson={rememberPerson}
+          canRemember
         />
 
         <SquareGrid
@@ -690,6 +779,8 @@ const App = () => {
           inspectedSquare={inspectedSquare}
           closeDetails={() => setInspectedSquare(null)}
           highlightedSquares={highlightedSquares}
+          leader={leaders[currentGridId]}
+          onPrint={() => window.print()}
         />
 
         <p className="text-center text-xs font-bold text-slate-500 px-4">
@@ -714,7 +805,14 @@ const App = () => {
         clearSquare={clearSquare}
         updateSquareInfo={updateSquareInfo}
       />
+
+      {showOwed && isAdmin && owed && (
+        <OwedModal owed={owed} grids={grids} gridIds={GRID_IDS} onClose={() => setShowOwed(false)} setWinsPaidOut={setWinsPaidOut} copyText={copyText} />
+      )}
     </div>
+
+    <PrintSheet year={year} grid={grid} squares={squares} revealed={revealed} scores={scores} results={results} topTeam={topTeam} sideTeam={sideTeam} />
+    </>
   );
 };
 

@@ -143,3 +143,93 @@ export const formatMoney = (amount) => {
     maximumFractionDigits: whole ? 0 : 2
   });
 };
+
+/** The pool period being played right now ('q1'..'final', overtime counts as the Final), or null. */
+export function livePeriod(live) {
+  if (!live || live.state !== 'in' || !live.period) return null;
+  return live.period >= 4 ? 'final' : `q${live.period}`;
+}
+
+/**
+ * The square that would win the period being played if it ended now. Display only:
+ * once that period's score is recorded there is no leader, the recorded winner stands.
+ * Returns { period, squareId, name } (name is null for an unsold square), or null.
+ */
+export function findLiveLeader(grid, scores, squares, live) {
+  const period = livePeriod(live);
+  if (!period || periodHasScore(scores?.[period])) return null;
+  const squareId = winningSquareId(grid, period, { top: live.top, side: live.side });
+  if (squareId === null) return null;
+  return { period, squareId, name: squares?.[squareId]?.name || null };
+}
+
+/**
+ * Everyone with squares in any grid: { key, displayName, squares: [{ gridId, squareId }], winnings }.
+ * People are matched by name (emails are private), so a misspelled square is a separate person.
+ */
+export function buildPeople(gridIds, grids, scores, squaresByGrid) {
+  const people = {};
+  gridIds.forEach(gridId => {
+    const squares = squaresByGrid[gridId] || {};
+    Object.entries(squares).forEach(([squareId, square]) => {
+      if (!square?.name) return;
+      const key = personKey(square.name);
+      if (!people[key]) people[key] = { key, displayName: cleanName(square.name), squares: [], winnings: 0 };
+      people[key].squares.push({ gridId, squareId: Number(squareId) });
+    });
+    const results = computeResults(grids[gridId], scores, squares);
+    PERIODS.forEach(p => {
+      const r = results.periods[p];
+      if (r.status === 'won' && people[personKey(r.name)]) people[personKey(r.name)].winnings += r.amount;
+    });
+  });
+  return people;
+}
+
+/**
+ * The commissioner's two lists across every grid.
+ * owedToYou: people with unpaid squares ({ name, emails, unpaidByGrid, amount }).
+ * youOwe: winners not yet marked paid ({ name, emails, methods, wins: [{ gridId, period, amount }], amount }),
+ * where methods is how that person paid for their own squares (empty if they haven't).
+ */
+export function computeOwed(gridIds, grids, scores, squaresByGrid, contactsByGrid) {
+  const people = {};
+  const person = (name) => (people[personKey(name)] ||= {
+    key: personKey(name), name: cleanName(name), emails: new Set(), methods: new Set(),
+    unpaidByGrid: {}, unpaidAmount: 0, wins: [], winAmount: 0
+  });
+  gridIds.forEach(gridId => {
+    const grid = grids[gridId];
+    const squares = squaresByGrid[gridId] || {};
+    const price = Number(grid?.price) || 0;
+    Object.entries(squares).forEach(([squareId, square]) => {
+      if (!square?.name) return;
+      const p = person(square.name);
+      const email = contactsByGrid?.[gridId]?.[squareId]?.email;
+      if (email) p.emails.add(email);
+      if (square.paid) {
+        if (square.paymentMethod) p.methods.add(square.paymentMethod);
+      } else {
+        p.unpaidByGrid[gridId] = (p.unpaidByGrid[gridId] || 0) + 1;
+        p.unpaidAmount += price;
+      }
+    });
+    const results = computeResults(grid, scores, squares);
+    PERIODS.forEach(period => {
+      const r = results.periods[period];
+      if (r.status !== 'won' || grid?.paidOut?.[period]) return;
+      const p = person(r.name);
+      p.wins.push({ gridId, period, amount: r.amount });
+      p.winAmount += r.amount;
+    });
+  });
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const list = Object.values(people).map(p => ({ ...p, emails: [...p.emails], methods: [...p.methods] }));
+  const owedToYou = list.filter(p => p.unpaidAmount > 0).sort(byName).map(p => ({ key: p.key, name: p.name, emails: p.emails, unpaidByGrid: p.unpaidByGrid, amount: p.unpaidAmount }));
+  const youOwe = list.filter(p => p.wins.length > 0).sort(byName).map(p => ({ key: p.key, name: p.name, emails: p.emails, methods: p.methods, wins: p.wins, amount: p.winAmount }));
+  return {
+    owedToYou, youOwe,
+    owedToYouTotal: owedToYou.reduce((sum, p) => sum + p.amount, 0),
+    youOweTotal: youOwe.reduce((sum, p) => sum + p.amount, 0)
+  };
+}

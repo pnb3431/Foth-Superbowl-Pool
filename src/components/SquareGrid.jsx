@@ -1,6 +1,24 @@
-import { Trophy, CheckCircle, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Trophy, CheckCircle, X, Printer } from 'lucide-react';
 import { PERIODS, PERIOD_LABELS, periodHasScore, squareNumbers, formatMoney } from '../utils/pool';
 import { textOn } from '../utils/teams';
+
+// Pinch-zoom level at which a phone's small squares swap initials for full names.
+const ZOOM_FOR_NAMES = 1.75;
+
+// True while the visitor has pinch-zoomed the page in far enough to read names.
+const useZoomedIn = () => {
+  const [zoomedIn, setZoomedIn] = useState(false);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setZoomedIn(vv.scale >= ZOOM_FOR_NAMES);
+    update();
+    vv.addEventListener('resize', update);
+    return () => vv.removeEventListener('resize', update);
+  }, []);
+  return zoomedIn;
+};
 
 const initials = (name) => (name || '').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
 
@@ -45,12 +63,12 @@ const FIRST_SQUARE = NUMBER_TRACKS + 2;
 // The digit a period's score lands on, so the matching number can be lit up.
 const scoreDigit = (score, side) => (periodHasScore(score) ? Math.abs(parseInt(score[side], 10)) % 10 : null);
 
-function NumberCell({ value, lit, style, className = '' }) {
+function NumberCell({ value, lit, leading, style, className = '' }) {
   return (
     <div
       style={style}
       className={`${className} flex items-center justify-center rounded sm:rounded-md font-black leading-none text-[10px] sm:text-base
-        ${value === null ? 'bg-slate-50 text-slate-300' : lit ? 'bg-gold text-navy' : 'bg-slate-100 text-navy'}`}
+        ${value === null ? 'bg-slate-50 text-slate-300' : lit ? 'bg-gold text-navy' : leading ? 'bg-red-500 text-white' : 'bg-slate-100 text-navy'}`}
     >
       {value === null ? '?' : value}
     </div>
@@ -59,8 +77,13 @@ function NumberCell({ value, lit, style, className = '' }) {
 
 export default function SquareGrid({
   grid, squares, revealed, signupsOpen, isAdmin, isLocked, scores, results,
-  topTeam, sideTeam, onSquareClick, inspectedSquare, closeDetails, highlightedSquares
+  topTeam, sideTeam, onSquareClick, inspectedSquare, closeDetails, highlightedSquares, leader, onPrint
 }) {
+  const zoomedIn = useZoomedIn();
+  // The square in line to win the period being played (not decided yet), and its numbers.
+  const leadingId = leader ? leader.squareId : null;
+  const leadingCol = leader ? leader.squareId % 10 : null;
+  const leadingRow = leader ? Math.floor(leader.squareId / 10) : null;
   // Periods each square has won, and squares drawn for a period while unsold.
   const wonBy = {};
   const drawnUnsold = new Set();
@@ -106,7 +129,7 @@ export default function SquareGrid({
           const lit = scoreDigit(scores[p], 'top');
           return Array.from({ length: 10 }).map((_, col) => {
             const value = revealed ? grid.numbers[p].top[col] : null;
-            return <NumberCell key={`top-${p}-${col}`} value={value} lit={value !== null && value === lit} className="h-[1.15rem] sm:h-8" style={{ gridRow: i + 2, gridColumn: FIRST_SQUARE + col }} />;
+            return <NumberCell key={`top-${p}-${col}`} value={value} lit={value !== null && value === lit} leading={leader?.period === p && col === leadingCol} className="h-[1.15rem] sm:h-8" style={{ gridRow: i + 2, gridColumn: FIRST_SQUARE + col }} />;
           });
         })}
 
@@ -124,7 +147,7 @@ export default function SquareGrid({
             {PERIODS.map((p, i) => {
               const value = revealed ? grid.numbers[p].side[row] : null;
               const lit = scoreDigit(scores[p], 'side');
-              return <NumberCell key={`side-${p}-${row}`} value={value} lit={value !== null && value === lit} style={{ gridRow: FIRST_SQUARE + row, gridColumn: i + 2 }} />;
+              return <NumberCell key={`side-${p}-${row}`} value={value} lit={value !== null && value === lit} leading={leader?.period === p && row === leadingRow} style={{ gridRow: FIRST_SQUARE + row, gridColumn: i + 2 }} />;
             })}
 
             {Array.from({ length: 10 }).map((_, col) => {
@@ -134,28 +157,33 @@ export default function SquareGrid({
               const wins = wonBy[idx];
               const isDrawn = drawnUnsold.has(idx);
               const isHighlighted = highlightedSquares.has(idx);
+              // Leading right now shows in red even on a square that already won an earlier period.
+              const isLeading = leadingId === idx;
               const open = !claimed && (signupsOpen || (isAdmin && !isLocked));
               return (
                 <button
                   key={idx}
                   onClick={() => onSquareClick(idx)}
-                  aria-label={`Square ${idx + 1}: ${claimed ? data.name : open ? 'open, tap to claim' : 'unsold'}${wins ? `, won ${wins.join(', ')}` : ''}`}
+                  aria-label={`Square ${idx + 1}: ${claimed ? data.name : open ? 'open, tap to claim' : 'unsold'}${wins ? `, won ${wins.join(', ')}` : ''}${isLeading ? `, leading ${PERIOD_LABELS[leader.period]}` : ''}`}
                   style={{ gridRow: FIRST_SQUARE + row, gridColumn: FIRST_SQUARE + col }}
                   className={`
                     relative aspect-square min-w-0 rounded sm:rounded-lg border flex items-center justify-center p-0.5
-                    ${wins ? 'bg-gold border-navy text-navy ring-2 ring-gold z-10 shadow-lg' : ''}
-                    ${!wins && isDrawn ? 'bg-slate-200 border-navy border-dashed text-slate-500' : ''}
-                    ${!wins && !isDrawn && claimed && data.paid ? 'bg-navy border-navy text-white' : ''}
-                    ${!wins && !isDrawn && claimed && !data.paid ? 'bg-white border-slate-300 text-navy' : ''}
-                    ${!wins && !isDrawn && !claimed && open ? 'bg-slate-50 border-dashed border-slate-300 text-slate-400 hover:bg-gold/20 hover:border-navy cursor-pointer' : ''}
-                    ${!wins && !isDrawn && !claimed && !open ? 'bg-slate-50 border-dashed border-slate-200 text-slate-300' : ''}
-                    ${isHighlighted && !wins ? 'ring-2 sm:ring-4 ring-blue-500 z-10' : ''}
+                    ${wins && !isLeading ? 'bg-gold border-navy text-navy ring-2 ring-gold z-10 shadow-lg' : ''}
+                    ${isLeading ? 'bg-red-500 border-red-700 text-white ring-2 ring-red-500 z-10 shadow-lg' : ''}
+                    ${!wins && !isLeading && isDrawn ? 'bg-slate-200 border-navy border-dashed text-slate-500' : ''}
+                    ${!wins && !isLeading && !isDrawn && claimed && data.paid ? 'bg-navy border-navy text-white' : ''}
+                    ${!wins && !isLeading && !isDrawn && claimed && !data.paid ? 'bg-white border-slate-300 text-navy' : ''}
+                    ${!wins && !isLeading && !isDrawn && !claimed && open ? 'bg-slate-50 border-dashed border-slate-300 text-slate-400 hover:bg-gold/20 hover:border-navy cursor-pointer' : ''}
+                    ${!wins && !isLeading && !isDrawn && !claimed && !open ? 'bg-slate-50 border-dashed border-slate-200 text-slate-300' : ''}
+                    ${isHighlighted && !wins && !isLeading ? 'ring-2 sm:ring-4 ring-blue-500 z-10' : ''}
                     ${inspectedSquare === idx ? 'outline-2 outline-offset-1 outline-navy' : ''}
                   `}
                 >
                   {claimed ? (
                     <>
-                      <span className="sm:hidden text-[8px] font-black leading-none">{initials(data.name)}</span>
+                      {zoomedIn
+                        ? <span className="sm:hidden text-[4px] font-bold uppercase leading-[1.15] text-center break-words w-full line-clamp-4">{data.name}</span>
+                        : <span className="sm:hidden text-[8px] font-black leading-none">{initials(data.name)}</span>}
                       <span className="hidden sm:block text-[10px] font-bold uppercase leading-tight text-center break-words line-clamp-2 w-full">{data.name}</span>
                     </>
                   ) : (
@@ -195,8 +223,15 @@ export default function SquareGrid({
         <span className="flex items-center gap-1.5"><span className="w-4 h-4 rounded border border-slate-300 bg-white" /> Taken</span>
         <span className="flex items-center gap-1.5"><span className="w-4 h-4 rounded bg-navy" /> Paid</span>
         {revealed && <span className="flex items-center gap-1.5"><span className="w-4 h-4 rounded bg-gold border border-navy" /> Winner</span>}
+        {leader && <span className="flex items-center gap-1.5"><span className="w-4 h-4 rounded bg-red-500" /> Leading now</span>}
+        {highlightedSquares.size > 0 && <span className="flex items-center gap-1.5"><span className="w-4 h-4 rounded border border-slate-300 ring-2 ring-blue-500" /> Yours</span>}
       </div>
-      <p className="mt-2 text-center text-[11px] font-bold text-slate-400 sm:hidden">Names show as initials — tap a square to see who has it.</p>
+      <p className="mt-2 text-center text-[11px] font-bold text-slate-400 sm:hidden">Names show as initials. Tap a square to see who has it, or zoom in to see full names.</p>
+      <div className="mt-3 text-center">
+        <button onClick={onPrint} className="inline-flex items-center gap-1.5 min-h-10 rounded-xl px-4 bg-white border-2 border-slate-200 text-navy font-black text-[11px] uppercase tracking-widest hover:border-navy">
+          <Printer size={14} /> Print this grid
+        </button>
+      </div>
     </section>
   );
 }

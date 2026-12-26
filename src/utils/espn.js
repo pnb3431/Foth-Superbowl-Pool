@@ -108,3 +108,24 @@ export function scoresToWrite(existing, fresh) {
   });
   return { write, kept };
 }
+
+/**
+ * The game as it stands right now, for the live banner (nothing here is saved):
+ * { state: 'pre' | 'in' | 'post', period, clock, detail, top, side, kickoff }, or null
+ * when the two teams aren't in this game.
+ */
+export function liveGameState({ comp, event }, topAbbr, sideAbbr) {
+  const top = comp?.competitors?.find(c => c.team?.abbreviation === topAbbr);
+  const side = comp?.competitors?.find(c => c.team?.abbreviation === sideAbbr);
+  if (!top || !side) return null;
+  const status = comp.status || event?.status || {};
+  return {
+    state: status.type?.state || 'pre',
+    period: status.period || 0,
+    clock: status.displayClock || '',
+    detail: status.type?.shortDetail || '',
+    top: Number(top.score) || 0,
+    side: Number(side.score) || 0,
+    kickoff: event?.date || ''
+  };
+}

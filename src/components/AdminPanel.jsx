@@ -1,7 +1,14 @@
-import { Settings, Eye, Lock, LockOpen, RefreshCw, Download, Copy, CalendarPlus } from 'lucide-react';
+import { useState } from 'react';
+import { Settings, Eye, Lock, LockOpen, RefreshCw, Download, Copy, CalendarPlus, HandCoins, ChevronDown, ChevronUp } from 'lucide-react';
 import CommitInput from './CommitInput';
 import { PERIODS, PERIOD_NAMES, formatMoney } from '../utils/pool';
 import { teamsInConference } from '../utils/teams';
+
+// Whether the panel was left open or minimized, kept in this browser only.
+const PANEL_OPEN = 'fothSuperBowlPool.managerOpen';
+const readPanelOpen = () => {
+  try { return localStorage.getItem(PANEL_OPEN) !== 'false'; } catch { return true; }
+};
 
 const fieldLabel = 'block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1';
 const field = 'w-full min-w-0 bg-white border-2 border-slate-200 rounded-xl px-3 py-2 font-bold text-sm focus:border-navy outline-none';
@@ -25,13 +32,27 @@ export default function AdminPanel({
   year, game, updateGame, pullTeamsFromEspn,
   grid, updateGridConfig, sold, paidCount, revealed, revealNumbers, unlockNumbers, canUnlock,
   scores, updateScore, releaseScore, syncLiveScores, topTeam, sideTeam, results, togglePaidOut,
-  paymentLinks, updatePaymentLink, copyEmails, startNextYear
+  paymentLinks, updatePaymentLink, copyEmails, startNextYear, openOwed
 }) {
+  const [open, setOpen] = useState(readPanelOpen);
+  const toggleOpen = () => {
+    const next = !open;
+    setOpen(next);
+    try { localStorage.setItem(PANEL_OPEN, String(next)); } catch { /* private window */ }
+  };
   return (
-    <section className="bg-white rounded-3xl shadow-xl border-2 border-gold p-4 sm:p-5 space-y-4">
-      <h2 className="flex items-center gap-2 font-black uppercase tracking-widest text-navy"><Settings size={18} /> Commissioner</h2>
+    <section className={`bg-white rounded-3xl shadow-xl border-2 border-gold space-y-4 ${open ? 'p-4 sm:p-5' : 'px-4 py-2 sm:px-5'}`}>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <button onClick={toggleOpen} aria-expanded={open} className="flex items-center gap-2 min-h-11 font-black uppercase tracking-widest text-navy">
+          <Settings size={18} /> Commissioner
+          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">{open ? <><ChevronUp size={14} /> Minimize</> : <><ChevronDown size={14} /> Open</>}</span>
+        </button>
+        {open && (
+          <button onClick={openOwed} className={`${button} bg-navy text-white hover:bg-navy-light`}><HandCoins size={14} /> Who owes what</button>
+        )}
+      </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      {open && <div className="grid gap-4 md:grid-cols-2">
         {/* The game */}
         <div className={card}>
           <h3 className={cardTitle}>The game ({year})</h3>
@@ -155,7 +176,7 @@ export default function AdminPanel({
           <button onClick={startNextYear} className={`${button} w-full bg-white border-2 border-slate-200 text-slate-500`}><CalendarPlus size={14} /> Start next year&apos;s pool</button>
           <p className="text-[11px] font-bold text-slate-500">Tap a taken square on the grid to mark it paid, fix the name or email, or remove it.</p>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
