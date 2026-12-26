@@ -22,8 +22,8 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 
 ## Automatic payment tracking (live 2026-12-26, not switched on)
 
-- **Not switched on.** The site and the database rule are live, so the pay screen and the Payments window work. Nothing is marked by itself until Pete adds `PAYMENT_HOOK_SECRET` in Netlify (the live receiver answers "Payment tracking is not set up" until then), republishes, and installs the Gmail watcher. Steps: `dev/gmail-watcher/SETUP.md`.
-  Check: `curl -X POST https://fothsuperbowlpool.netlify.app/api/payment` answers "Not allowed" instead of "not set up"; then step 3 of the setup file.
+- **Not switched on: two things left, both Pete's.** (1) The Firebase key in Netlify is still the 20-character masked placeholder, seen 2026-12-26 from the live receiver's own error, so the server can't reach the database. (2) The Gmail watcher isn't installed. The password between Gmail and the site is set and working (wrong password refused, right one accepted). Steps: `dev/gmail-watcher/SETUP.md`.
+  Check: `curl -X POST -H "x-pool-secret: <last line of pool-secret.local>" -H 'content-type: application/json' -d '{"source":"venmo","name":"Rule Check","amount":1,"txnId":"RULECHECK0001"}' https://fothsuperbowlpool.netlify.app/api/payment` answers `"status":"ignored"`; then step 3 of the setup file.
 
 - **The pay screen and Payments window haven't been seen on the live site.** They need a real claim and Pete's login. Checked live: the page loads with no errors, and a visitor can't read or add payments (rules check 20/20).
   Check: claim a square on the live site from a phone: "You owe" appears with a code. Log in: Payments opens and says no payments yet.

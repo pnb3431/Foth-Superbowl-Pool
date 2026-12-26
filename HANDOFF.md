@@ -4,8 +4,8 @@ Task: Add the automatic payment tracking planned for the Packer pools to the Sup
 Outputs: Live and on `main`: pay screen with a code after claiming, the payment receiver, matching, the commissioner's Payments window, the commissioner-only payments rule (Packer project `525dd83`); the Gmail watcher script and its setup steps are in `dev/gmail-watcher/`; 41 tests.
 Completed: `npm test` 41/41, lint clean. Demo copy at phone and desktop size: claiming showed "You owe $40" with a code and filled-in pay links, then "You're all paid"; Mark paid and Done in Payments saved what they should. Live: page loads with no errors, rules check 20/20 (a visitor can't read or add payments), the receiver answers and refuses without its password.
 Decisions: 1–4
-Open issues: Not switched on: needs `PAYMENT_HOOK_SECRET` in Netlify, a republish, and the Gmail watcher installed by Pete. Never run against real email or the real database. Another session changed the score job on 2026-12-26 ("fresh copy with the new key"), so the Firebase key may be fixed; not confirmed here. See OPEN_LIST.md.
-Next action: Walk Pete through `dev/gmail-watcher/SETUP.md`, then watch a real payment mark a test square.
+Open issues: Not switched on. The Gmail-to-site password is set in Netlify and works on the live receiver. Still needed from Pete: the real Firebase key in Netlify (the stored value is a 20-character masked placeholder; the live receiver reports it), then a republish, and the Gmail watcher installed. Never run against real email or the real database. See OPEN_LIST.md.
+Next action: Once Pete has pasted the Firebase key, republish and run the receiver check in OPEN_LIST.md; then walk him through the Gmail script in `dev/gmail-watcher/SETUP.md` and watch a real payment mark a test square.
 
 ## Good to know
 
@@ -24,3 +24,5 @@ Next action: Walk Pete through `dev/gmail-watcher/SETUP.md`, then watch a real p
 - **Where the payment logic is:** `src/utils/payments.js` (codes, tabs, `decidePayment`), `src/server/recordPayment.js` (what the receiver saves), `netlify/functions/payment.js` (the address the watcher posts to, `/api/payment`), `dev/gmail-watcher/Code.gs` (runs in Pete's Gmail; its reading functions are tested by loading the file in `tests/payments.test.js`).
 - **Payments are stored outside the public data**, at `artifacts/foth-superbowl-pool/private/data/years/{year}/payments`. The demo copy has no receiver: seed a payment with `window.__mockDb.set(path, {...})` using the fields `recordPayment` writes.
 - **The pay screen's record** of what a device claimed is in the browser under `fothSuperBowlPool.claims`.
+- **Setting a Netlify variable from here:** `npx netlify-cli env:set NAME value --force --site <id>` with no `--scope` or `--secret` (with either, it printed nothing and saved nothing). Functions only pick up a changed variable after a publish.
+- **`pool-secret.local`** in the project folder holds the Gmail-to-site password (ignored by git). Never print it.

@@ -30,7 +30,8 @@ export default async (req) => {
     return reply(200, result);
   } catch (err) {
     console.error('Payment could not be recorded:', err);
-    return reply(500, { error: 'Could not record the payment.' });
+    // The caller has the password, so it may see why (the messages never hold a key).
+    return reply(500, { error: 'Could not record the payment.', why: String(err?.message || err).slice(0, 300) });
   }
 };
 
