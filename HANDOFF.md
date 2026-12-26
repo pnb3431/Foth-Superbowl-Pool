@@ -1,11 +1,11 @@
 # Handoff, 2026-12-26
 
 Task: Bring the Packer pool's sign-up-time changes into the Super Bowl pool, then build the game-day list.
-Outputs: Live: numbers lock, 10-square claim limit, hand-typed scores kept, waiting for real data, link preview. Built, not live: live score and leading square, print, Your squares, Who Owes What, zoom names, minimize; 22 tests.
-Completed: Sign-up changes are live and on `main`; live rules check 18/18. Game-day features are on branch `feat/game-day` (pushed), checked on the demo copy only.
+Outputs: Live: numbers lock, 10-square claim limit, hand-typed scores kept, waiting for real data, link preview, live score and leading square, print, Your squares, Who Owes What, zoom names, minimize. Built, not live: a fix for the broken PayPal button (branch `fix/paypal-link`); 23 tests.
+Completed: Everything above is live and on `main` (`4233ebc`); live rules check 18/18; the live page loads with no errors and shows "Print this grid". Game-day features were checked on the demo copy only.
 Decisions: 1–3
-Open issues: Game-day features await Pete's go-ahead to publish; automatic scores fail until Pete pastes the real Firebase key in Netlify; no real claim under the new rules yet. See OPEN_LIST.md.
-Next action: Ask Pete whether to publish `feat/game-day` (merge to `main`, then the README's publish command; no rules change).
+Open issues: The live PayPal button opens a broken link until `fix/paypal-link` is published; automatic scores fail until Pete pastes the real Firebase key in Netlify; no real claim under the new rules yet. See OPEN_LIST.md.
+Next action: Ask Pete whether to publish `fix/paypal-link` (merge to `main`, then the README's publish command; no rules change).
 
 ## Good to know
 

@@ -1,4 +1,4 @@
-import { formatMoney } from '../utils/pool';
+import { formatMoney, payHandle } from '../utils/pool';
 
 export default function PayCard({ paymentLinks, price }) {
   const { venmo, paypal, zelle } = paymentLinks;
@@ -10,8 +10,8 @@ export default function PayCard({ paymentLinks, price }) {
         <p className="text-sm text-slate-500 font-bold">{formatMoney(price)} per square on this grid.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {venmo && <a href={`https://venmo.com/${encodeURIComponent(venmo.replace('@', ''))}`} target="_blank" rel="noreferrer" className="bg-[#008CFF] text-white px-5 py-3 rounded-xl font-black text-xs uppercase shadow-md">Venmo</a>}
-        {paypal && <a href={`https://paypal.me/${encodeURIComponent(paypal.replace('@', ''))}`} target="_blank" rel="noreferrer" className="bg-[#003087] text-white px-5 py-3 rounded-xl font-black text-xs uppercase shadow-md">PayPal</a>}
+        {venmo && <a href={`https://venmo.com/${encodeURIComponent(payHandle(venmo))}`} target="_blank" rel="noreferrer" className="bg-[#008CFF] text-white px-5 py-3 rounded-xl font-black text-xs uppercase shadow-md">Venmo</a>}
+        {paypal && <a href={`https://paypal.me/${encodeURIComponent(payHandle(paypal))}`} target="_blank" rel="noreferrer" className="bg-[#003087] text-white px-5 py-3 rounded-xl font-black text-xs uppercase shadow-md">PayPal</a>}
         {zelle && <div className="bg-[#7411E3] text-white px-5 py-3 rounded-xl font-black text-xs uppercase shadow-md">Zelle: {zelle}</div>}
       </div>
     </section>

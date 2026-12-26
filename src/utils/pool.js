@@ -233,3 +233,10 @@ export function computeOwed(gridIds, grids, scores, squaresByGrid, contactsByGri
     youOweTotal: youOwe.reduce((sum, p) => sum + p.amount, 0)
   };
 }
+
+/**
+ * The bare username from whatever was typed for Venmo or PayPal: "@name", "name",
+ * "paypal.me/name" or a full link all give "name".
+ */
+export const payHandle = (value) =>
+  String(value || '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop().replace(/^@/, '');

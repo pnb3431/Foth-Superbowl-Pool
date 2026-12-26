@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PERIODS, livePeriod, findLiveLeader, buildPeople, computeOwed } from '../src/utils/pool.js';
+import { PERIODS, livePeriod, findLiveLeader, buildPeople, computeOwed, payHandle } from '../src/utils/pool.js';
 import { findSuperBowlEvent, liveGameState } from '../src/utils/espn.js';
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -85,4 +85,11 @@ test('who owes what: unpaid squares, and winners not yet paid with how they paid
     ['Cy Fox', 8, [], [{ gridId: 'grid2', period: 'q2', amount: 8 }]]
   ]);
   assert.equal(owed.youOweTotal, 20);
+});
+
+test('pay links use the bare username however it was typed', () => {
+  ['PBailen', '@PBailen', 'paypal.me/PBailen', 'https://paypal.me/PBailen/', 'https://www.paypal.com/paypalme/PBailen?country.x=US', ' venmo.com/u/PBailen '].forEach(typed => {
+    assert.equal(payHandle(typed), 'PBailen', typed);
+  });
+  assert.equal(payHandle(''), '');
 });
