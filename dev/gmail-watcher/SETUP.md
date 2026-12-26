@@ -5,12 +5,9 @@ Three things have to be in place. Until all three are, nothing breaks: the pay s
 ## 1. Netlify (the pool site)
 
 - `PAYMENT_HOOK_SECRET`: done 2026-12-26. It is the password between your Gmail and the site. Your copy is in `pool-secret.local` in the project folder (private, not on GitHub); the last line is the password.
-- `FIREBASE_SERVICE_ACCOUNT`: **still needed.** What's stored in Netlify is a 20-character masked placeholder, not the key, so the site can't write to the database (automatic scores have the same problem). To fix:
-  1. Firebase console → foth-packer-pools → gear icon → Project settings → Service accounts → **Generate new private key**. A file downloads.
-  2. Open the file in TextEdit, select all, copy.
-  3. Netlify → fothsuperbowlpool → Project configuration → Environment variables → `FIREBASE_SERVICE_ACCOUNT` → edit → paste over the old value → save.
-  4. Publish the site again (the command is in the README, or ask Claude).
-  Check it worked: ask Claude to "test the payment receiver"; it should answer "ignored" instead of an error.
+- `FIREBASE_SERVICE_ACCOUNT`: done 2026-12-26. The live receiver reaches the database.
+
+After changing either one, the site has to be published again with fresh copies of the server files (ask Claude).
 
 ## 2. The Gmail watcher
 

@@ -4,8 +4,8 @@ Task: Add the automatic payment tracking planned for the Packer pools to the Sup
 Outputs: Live and on `main`: pay screen with a code after claiming, the payment receiver, matching, the commissioner's Payments window, the commissioner-only payments rule (Packer project `525dd83`); the Gmail watcher script and its setup steps are in `dev/gmail-watcher/`; 41 tests.
 Completed: `npm test` 41/41, lint clean. Demo copy at phone and desktop size: claiming showed "You owe $40" with a code and filled-in pay links, then "You're all paid"; Mark paid and Done in Payments saved what they should. Live: page loads with no errors, rules check 20/20 (a visitor can't read or add payments), the receiver answers and refuses without its password.
 Decisions: 1–4
-Open issues: Not switched on. The Gmail-to-site password is set in Netlify and works on the live receiver. Still needed from Pete: the real Firebase key in Netlify (the stored value is a 20-character masked placeholder; the live receiver reports it), then a republish, and the Gmail watcher installed. Never run against real email or the real database. See OPEN_LIST.md.
-Next action: Once Pete has pasted the Firebase key, republish and run the receiver check in OPEN_LIST.md; then walk him through the Gmail script in `dev/gmail-watcher/SETUP.md` and watch a real payment mark a test square.
+Open issues: Not switched on until Pete installs the Gmail watcher. The site side is ready and checked live: password set, real Firebase key in Netlify (pasted by Pete 2026-12-26), receiver reaches the database. Never run against a real payment email. See OPEN_LIST.md.
+Next action: Walk Pete through step 2 of `dev/gmail-watcher/SETUP.md` (the Gmail script), then watch a real payment mark a test square.
 
 ## Good to know
 

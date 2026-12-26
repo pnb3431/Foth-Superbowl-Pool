@@ -2,8 +2,8 @@
 
 Known problems and unfinished items. Each has a quick check. Delete an item only after its check passes.
 
-- **Automatic teams and scores are failing: the Firebase key in Netlify is not the real key.** The Super Bowl site's `FIREBASE_SERVICE_ACCOUNT` looks like the masked placeholder (20 characters ending `m" }`), seen in the job's log on 2026-12-26. Only Pete can paste the real service account key into the Super Bowl site in Netlify. Until then teams won't fill in by themselves and scores won't record on game day (the Sync ESPN button still works).
-  Check: Netlify → fothsuperbowlpool → Logs → Functions → autoScores; recent runs show no "Automatic score update failed". (Or the Netlify connector's `get-request-logs` with `FunctionName = autoScores`, site id `0f7751fc-413f-4d24-af89-937e6dabc931`.)
+- **Automatic teams and scores haven't been seen working.** The real Firebase key went into the Super Bowl site in Netlify on 2026-12-26 and the payment receiver, which uses the same key, reached the database. The score job only does anything in the two weeks before the game, so it hasn't been seen to work.
+  Check: within two weeks of the game, the teams fill in by themselves; or Netlify → fothsuperbowlpool → Logs → Functions → autoScores shows no "Automatic score update failed".
 
 - **Nobody has claimed a square under the new rules.** The live check only tries writes the rules should refuse. The claim itself (square + email + claim count in one save) worked on the demo copy, which doesn't apply the rules.
   Check: on the live site from a phone, claim one square; it appears. Then log in and clear it.
@@ -22,8 +22,8 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 
 ## Automatic payment tracking (live 2026-12-26, not switched on)
 
-- **Not switched on: two things left, both Pete's.** (1) The Firebase key on the **Super Bowl** site in Netlify is still the 20-character masked placeholder, so the server can't reach the database. Netlify's own record (2026-12-26, after Pete said the key was in and after a fresh upload of both server files) shows that variable was last changed 2026-11-07 and is not marked secret: the new key did not land on this site (the Packer pool's site has a variable of the same name). (2) The Gmail watcher isn't installed. The password between Gmail and the site is set and working (wrong password refused, right one accepted). Steps: `dev/gmail-watcher/SETUP.md`.
-  Check: `curl -X POST -H "x-pool-secret: <last line of pool-secret.local>" -H 'content-type: application/json' -d '{"source":"venmo","name":"Rule Check","amount":1,"txnId":"RULECHECK0001"}' https://fothsuperbowlpool.netlify.app/api/payment` answers `"status":"ignored"`; then step 3 of the setup file.
+- **Not switched on: the Gmail watcher isn't installed (Pete's step).** The site side is ready: on 2026-12-26 the live receiver refused a wrong password, accepted the right one, read the real database and answered "ignored" to a made-up $1 payment that matches nobody. Steps: `dev/gmail-watcher/SETUP.md`, step 2.
+  Check: step 3 of the setup file (a real payment with the code turns a test square Paid).
 
 - **The pay screen and Payments window haven't been seen on the live site.** They need a real claim and Pete's login. Checked live: the page loads with no errors, and a visitor can't read or add payments (rules check 20/20).
   Check: claim a square on the live site from a phone: "You owe" appears with a code. Log in: Payments opens and says no payments yet.

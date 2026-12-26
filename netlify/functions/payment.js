@@ -7,7 +7,7 @@ import { readPayment, recordPayment } from '../../src/server/recordPayment.js';
 // pay code and the amount both fit; everything else waits for the commissioner.
 // Needs PAYMENT_HOOK_SECRET (the same value the watcher has) and FIREBASE_SERVICE_ACCOUNT.
 
-/*! Fresh upload 2026-12-26 08:45: Netlify reuses the old copy, with its old key, when this file is unchanged. */
+/*! Fresh upload 2026-12-26 08:49: Netlify reuses the old copy, with its old key, when this file is unchanged. */
 
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const digest = (text) => createHash('sha256').update(String(text)).digest();

@@ -6,7 +6,7 @@ import { findSuperBowl, teamsFromEvent, finishedPeriodScores, scoresToWrite } fr
 // finished-quarter scores into Firestore, so nobody has to press "Sync".
 // Needs FIREBASE_SERVICE_ACCOUNT (the service account JSON) in Netlify env vars.
 
-/*! Fresh upload 2026-12-26 08:45: Netlify reuses the old copy, with its old key, when this file is unchanged. */
+/*! Fresh upload 2026-12-26 08:49: Netlify reuses the old copy, with its old key, when this file is unchanged. */
 
 const DATA = 'artifacts/foth-superbowl-pool/public/data';
 const DAY_MS = 24 * 60 * 60 * 1000;
