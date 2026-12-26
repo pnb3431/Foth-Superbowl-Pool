@@ -26,3 +26,4 @@ Next action: Once Pete has pasted the Firebase key, republish and run the receiv
 - **The pay screen's record** of what a device claimed is in the browser under `fothSuperBowlPool.claims`.
 - **Setting a Netlify variable from here:** `npx netlify-cli env:set NAME value --force --site <id>` with no `--scope` or `--secret` (with either, it printed nothing and saved nothing). Functions only pick up a changed variable after a publish.
 - **`pool-secret.local`** in the project folder holds the Gmail-to-site password (ignored by git). Never print it.
+- **To see whether a Netlify variable really changed** without showing its value: `npx netlify-cli api getEnvVar --data '{"account_id":"…","site_id":"…","key":"NAME"}'` and read only `updated_at`, `is_secret` and the value's length. `env:get` and `env:list` print values.

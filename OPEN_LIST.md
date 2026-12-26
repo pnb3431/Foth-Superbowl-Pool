@@ -22,7 +22,7 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 
 ## Automatic payment tracking (live 2026-12-26, not switched on)
 
-- **Not switched on: two things left, both Pete's.** (1) The Firebase key in Netlify is still the 20-character masked placeholder, seen 2026-12-26 from the live receiver's own error, so the server can't reach the database. (2) The Gmail watcher isn't installed. The password between Gmail and the site is set and working (wrong password refused, right one accepted). Steps: `dev/gmail-watcher/SETUP.md`.
+- **Not switched on: two things left, both Pete's.** (1) The Firebase key on the **Super Bowl** site in Netlify is still the 20-character masked placeholder, so the server can't reach the database. Netlify's own record (2026-12-26, after Pete said the key was in and after a fresh upload of both server files) shows that variable was last changed 2026-11-07 and is not marked secret: the new key did not land on this site (the Packer pool's site has a variable of the same name). (2) The Gmail watcher isn't installed. The password between Gmail and the site is set and working (wrong password refused, right one accepted). Steps: `dev/gmail-watcher/SETUP.md`.
   Check: `curl -X POST -H "x-pool-secret: <last line of pool-secret.local>" -H 'content-type: application/json' -d '{"source":"venmo","name":"Rule Check","amount":1,"txnId":"RULECHECK0001"}' https://fothsuperbowlpool.netlify.app/api/payment` answers `"status":"ignored"`; then step 3 of the setup file.
 
 - **The pay screen and Payments window haven't been seen on the live site.** They need a real claim and Pete's login. Checked live: the page loads with no errors, and a visitor can't read or add payments (rules check 20/20).
