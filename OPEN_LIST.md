@@ -22,8 +22,8 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 
 ## Automatic payment tracking (live 2026-12-26, not switched on)
 
-- **Not switched on: the Gmail watcher isn't installed (Pete's step).** The site side is ready: on 2026-12-26 the live receiver refused a wrong password, accepted the right one, read the real database and answered "ignored" to a made-up $1 payment that matches nobody. Steps: `dev/gmail-watcher/SETUP.md`, step 2.
-  Check: step 3 of the setup file (a real payment with the code turns a test square Paid).
+- **Switched on 2026-12-26, but no real payment has gone through it.** Pete installed the Gmail watcher and ran `setup`; its two labels (`Pool-Seen`, `Pool-Could-Not-Read`) now exist in his Gmail, so it ran in the right account with its settings. There were no Venmo or PayPal emails in the last 3 days, so it has sent the site nothing yet. The site side was checked live the same day (password, database).
+  Check: step 3 of `dev/gmail-watcher/SETUP.md` (a real payment with the code turns a test square Paid, and its email gets the label `Pool-Seen`).
 
 - **The pay screen and Payments window haven't been seen on the live site.** They need a real claim and Pete's login. Checked live: the page loads with no errors, and a visitor can't read or add payments (rules check 20/20).
   Check: claim a square on the live site from a phone: "You owe" appears with a code. Log in: Payments opens and says no payments yet.
