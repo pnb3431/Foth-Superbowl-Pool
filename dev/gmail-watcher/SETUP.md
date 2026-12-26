@@ -1,0 +1,35 @@
+# Turning on automatic payment tracking
+
+Three things have to be in place. Until all three are, nothing breaks: the pay screen still shows the total and code, and the Paid buttons work as before.
+
+## 1. Netlify (the pool site)
+
+Netlify → fothsuperbowlpool → Project configuration → Environment variables:
+
+- `FIREBASE_SERVICE_ACCOUNT`: the real service account key (already on the open list; automatic scores need it too).
+- `PAYMENT_HOOK_SECRET`: any long random text (at least 16 characters). It is the password between your Gmail and the site. Keep a copy for step 2.
+
+Publish the site after changing either one (the command is in the README).
+
+## 2. The Gmail watcher
+
+1. Signed in to the Gmail that gets the Venmo and PayPal emails, open https://script.google.com and press **New project**. Name it "Pool payments".
+2. Delete what's in the editor and paste in everything from `Code.gs` (in this folder).
+3. Gear icon (Project Settings) → **Script Properties** → add two:
+   - `POOL_URL` = `https://fothsuperbowlpool.netlify.app/api/payment`
+   - `POOL_SECRET` = the same text as `PAYMENT_HOOK_SECRET`
+4. Back in the editor, choose **setup** in the function menu and press **Run**. Google asks for permission to read Gmail and connect to an outside site: allow it. (It will say the app isn't verified; that's because it is your own script. Advanced → Go to Pool payments.)
+
+From then on it checks every 5 minutes. It only looks at "paid you" emails from Venmo and "sent you" emails from PayPal from the last 3 days, and sends the site only the name, amount, note and transaction ID. Emails it has handled get the Gmail label `Pool-Seen`; ones it couldn't read get `Pool-Could-Not-Read`.
+
+To turn it off: script.google.com → the project → Triggers (clock icon) → delete the trigger.
+
+## 3. Try it with real money
+
+1. On the live site, from a phone, claim one square. The pay screen shows what you owe and a code.
+2. Have someone (or a second account) pay that amount with the Venmo button. Within about 5 minutes the square should turn Paid and the screen should say "You're all paid".
+3. Repeat with PayPal, pasting the code in the note.
+4. Send one payment with no code: log in → Payments; it should be waiting under "Needs your OK".
+5. Clear the test square when done.
+
+If a payment doesn't show up: script.google.com → the project → Executions shows each run and any error.

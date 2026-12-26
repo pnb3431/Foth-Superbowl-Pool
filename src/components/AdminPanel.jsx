@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings, Eye, Lock, LockOpen, RefreshCw, Download, Copy, CalendarPlus, HandCoins, ChevronDown, ChevronUp } from 'lucide-react';
+import { Settings, Eye, Lock, LockOpen, RefreshCw, Download, Copy, CalendarPlus, HandCoins, Inbox, ChevronDown, ChevronUp } from 'lucide-react';
 import CommitInput from './CommitInput';
 import { PERIODS, PERIOD_NAMES, formatMoney } from '../utils/pool';
 import { teamsInConference } from '../utils/teams';
@@ -32,7 +32,7 @@ export default function AdminPanel({
   year, game, updateGame, pullTeamsFromEspn,
   grid, updateGridConfig, sold, paidCount, revealed, revealNumbers, unlockNumbers, canUnlock,
   scores, updateScore, releaseScore, syncLiveScores, topTeam, sideTeam, results, togglePaidOut,
-  paymentLinks, updatePaymentLink, copyEmails, startNextYear, openOwed
+  paymentLinks, updatePaymentLink, copyEmails, startNextYear, openOwed, openPayments, paymentsWaiting
 }) {
   const [open, setOpen] = useState(readPanelOpen);
   const toggleOpen = () => {
@@ -48,7 +48,13 @@ export default function AdminPanel({
           <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">{open ? <><ChevronUp size={14} /> Minimize</> : <><ChevronDown size={14} /> Open</>}</span>
         </button>
         {open && (
-          <button onClick={openOwed} className={`${button} bg-navy text-white hover:bg-navy-light`}><HandCoins size={14} /> Who owes what</button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={openPayments} className={`${button} bg-white border-2 border-slate-200 text-navy`}>
+              <Inbox size={14} /> Payments
+              {paymentsWaiting > 0 && <span className="rounded-full bg-red-600 text-white px-1.5 py-0.5 text-[10px] leading-none tabular-nums" aria-label={`${paymentsWaiting} waiting`}>{paymentsWaiting}</span>}
+            </button>
+            <button onClick={openOwed} className={`${button} bg-navy text-white hover:bg-navy-light`}><HandCoins size={14} /> Who owes what</button>
+          </div>
         )}
       </div>
 

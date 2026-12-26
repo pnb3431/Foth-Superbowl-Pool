@@ -16,12 +16,15 @@ import YourSquares from './components/YourSquares';
 import LiveBanner from './components/LiveBanner';
 import PrintSheet from './components/PrintSheet';
 import OwedModal from './components/OwedModal';
+import TabCard from './components/TabCard';
+import PaymentsModal from './components/PaymentsModal';
 import { useLiveGame } from './hooks/useLiveGame';
 import {
   PERIODS, PERIOD_LABELS, DEFAULT_GRIDS, emptyScores, shuffledNumbers, isRevealed, hasScore,
   computeResults, soldCount, personKey, cleanName, formatMoney, findLiveLeader, buildPeople, computeOwed
 } from './utils/pool';
 import { findSuperBowl, teamsFromEvent, finishedPeriodScores, scoresToWrite } from './utils/espn';
+import { deviceTabs } from './utils/payments';
 import { confirmedOnly } from './utils/confirmed';
 import { teamInfo } from './utils/teams';
 
@@ -49,6 +52,10 @@ const yearConfigDoc = (year, name) => doc(db, ...DATA, 'years', year, 'config', 
 const gridsCollection = (year) => collection(db, ...DATA, 'years', year, 'grids');
 const gridDoc = (year, gridId) => doc(db, ...DATA, 'years', year, 'grids', gridId);
 const gridCollection = (year, gridId, coll) => collection(db, ...DATA, 'years', year, 'grids', gridId, coll);
+// Payments read from the commissioner's Venmo and PayPal emails. Outside the public data:
+// only the commissioner can read them (the server writes them).
+const paymentsCollection = (year) => collection(db, 'artifacts', appId, 'private', 'data', 'years', year, 'payments');
+const paymentDoc = (year, id) => doc(db, 'artifacts', appId, 'private', 'data', 'years', year, 'payments', id);
 const gridItemDoc = (year, gridId, coll, id) => doc(db, ...DATA, 'years', year, 'grids', gridId, coll, String(id));
 
 // Listens for data the page is built from, skipping answers the server hasn't confirmed
@@ -69,6 +76,7 @@ const DEFAULT_YEAR = '2027';
 // ESPN's date for each Super Bowl, used to seed a new year. Editable in the admin panel.
 const SUPER_BOWL_DATES = { 2027: '2027-02-14' };
 const EMPTY = {};
+const EMPTY_LIST = [];
 const SAVED_CLAIMER = 'sb-pool-claimer';
 
 const snapshotToMap = (snapshot) => {
@@ -97,6 +105,16 @@ const readSavedPeople = () => {
 
 const readSavedClaimer = () => {
   try { return JSON.parse(localStorage.getItem(SAVED_CLAIMER)) || {}; } catch { return {}; }
+};
+
+// The squares claimed on this phone or computer, with the email typed for each, so the
+// pay screen can show one total and code per email. Kept in the browser only.
+const SAVED_CLAIMS = 'fothSuperBowlPool.claims';
+const readSavedClaims = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(SAVED_CLAIMS));
+    return Array.isArray(list) ? list.filter(c => c?.year && c?.gridId && c?.email) : [];
+  } catch { return []; }
 };
 
 const TOAST_STYLES = {
@@ -130,6 +148,9 @@ const App = () => {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [showOwed, setShowOwed] = useState(false);
   const [savedPeople, setSavedPeople] = useState(readSavedPeople);
+  const [savedClaims, setSavedClaims] = useState(readSavedClaims);
+  const [paymentsSnap, setPaymentsSnap] = useState(untagged);
+  const [showPayments, setShowPayments] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const seeded = useRef({});
@@ -234,6 +255,16 @@ const App = () => {
       setContactsSnap(prev => ({ ...prev, [id]: { key: year, value: snapshotToMap(snapshot) } }));
     }));
     return () => unsubs.forEach(u => u());
+  }, [isAdmin, settings, year, connectTry]);
+
+  // 5a. Venmo and PayPal payments — only the commissioner can read these.
+  useEffect(() => {
+    if (!isAdmin || !settings) return;
+    return onSnapshot(paymentsCollection(year), (snapshot) => {
+      const list = [];
+      snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+      setPaymentsSnap({ key: year, value: list });
+    }, (err) => console.error('Error fetching payments:', err));
   }, [isAdmin, settings, year, connectTry]);
 
   // 5b. How many squares this visitor has claimed in each grid (see MAX_CLAIMS_PER_VISITOR).
@@ -350,6 +381,15 @@ const App = () => {
     [isAdmin, grids, scores, squaresByGrid, contactsByGrid]
   );
 
+  // The pay screen: what this phone or computer claimed, one total and code per email.
+  const myTabs = useMemo(
+    () => (isAdmin ? [] : deviceTabs(savedClaims, year, GRID_IDS, grids, squaresByGrid)),
+    [isAdmin, savedClaims, year, grids, squaresByGrid]
+  );
+
+  const payments = isAdmin ? forKey(paymentsSnap, year, EMPTY_LIST) : EMPTY_LIST;
+  const paymentsWaiting = payments.filter(p => p.status === 'confirm' || p.status === 'unmatched').length;
+
   const showToast = (msg, tone = 'success') => {
     clearTimeout(toastTimer.current);
     setToast({ msg, tone });
@@ -462,6 +502,12 @@ const App = () => {
     if (!isAdmin) rememberPerson(claimName, { quiet: true });
     try {
       await saving;
+      // The commissioner claims for other people, so those aren't this device's to pay.
+      if (!isAdmin) {
+        const claims = [...readSavedClaims(), { year, gridId: currentGridId, squareId, email: claimEmail, uid: user.uid }].slice(-200);
+        setSavedClaims(claims);
+        try { localStorage.setItem(SAVED_CLAIMS, JSON.stringify(claims)); } catch { /* private window */ }
+      }
       showToast(`Square #${squareId + 1} is yours!`);
     } catch (err) {
       console.error(err);
@@ -585,6 +631,20 @@ const App = () => {
     await batch.commit();
     showToast(paid ? 'Marked paid' : 'Marked unpaid');
   }, "Error updating payout.");
+
+  // A payment with no code that fits one person: the commissioner's OK marks the squares paid.
+  const confirmPayment = (payment) => attempt(async () => {
+    const batch = writeBatch(db);
+    payment.squares.forEach(s => batch.update(gridItemDoc(year, s.gridId, 'squares', s.squareId), { paid: true, paymentMethod: payment.method }));
+    batch.update(paymentDoc(year, payment.id), { status: 'matched', settledAt: Date.now(), settledBy: 'commissioner' });
+    await batch.commit();
+    showToast(`${payment.tabName} marked paid via ${payment.method}`);
+  }, "Error marking the payment.");
+
+  const dismissPayment = (payment) => attempt(
+    () => updateDoc(paymentDoc(year, payment.id), { status: 'dismissed', settledAt: Date.now(), settledBy: 'commissioner' }),
+    "Error updating the payment."
+  );
 
   const openOwed = () => {
     // On a bad connection the emails aren't in yet; the list would be wrong without them.
@@ -744,10 +804,14 @@ const App = () => {
             copyEmails={copyEmails}
             startNextYear={startNextYear}
             openOwed={openOwed}
+            openPayments={() => setShowPayments(true)}
+            paymentsWaiting={paymentsWaiting}
           />
         )}
 
-        {signupsOpen && <PayCard paymentLinks={paymentLinks} price={grid.price} />}
+        {myTabs.length > 0 && !isLocked
+          ? <TabCard tabs={myTabs} grids={grids} gridIds={GRID_IDS} paymentLinks={paymentLinks} copyText={copyText} />
+          : signupsOpen && <PayCard paymentLinks={paymentLinks} price={grid.price} />}
 
         <SquareFinder
           query={finderQuery}
@@ -805,6 +869,10 @@ const App = () => {
         clearSquare={clearSquare}
         updateSquareInfo={updateSquareInfo}
       />
+
+      {showPayments && isAdmin && (
+        <PaymentsModal payments={payments} grids={grids} gridIds={GRID_IDS} squaresByGrid={squaresByGrid} onClose={() => setShowPayments(false)} confirmPayment={confirmPayment} dismissPayment={dismissPayment} />
+      )}
 
       {showOwed && isAdmin && owed && (
         <OwedModal owed={owed} grids={grids} gridIds={GRID_IDS} onClose={() => setShowOwed(false)} setWinsPaidOut={setWinsPaidOut} copyText={copyText} />

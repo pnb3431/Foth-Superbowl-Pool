@@ -13,6 +13,7 @@ One page for the Super Bowl squares pool: people sign up on it, and once a grid 
 - "Print this grid" prints the grid being viewed on one letter page.
 - "Your squares" remembers people on a phone or computer (names only, in the browser).
 - The commissioner panel has "Who owes what" (unpaid squares, and winners to pay with Mark paid) and can be minimized.
+- After claiming, a phone or computer shows what it owes with a pay code. A Venmo or PayPal payment carrying the code marks the squares paid by itself; others wait in the commissioner's Payments window. Setup: `dev/gmail-watcher/SETUP.md`.
 - The page waits for real data ("Super Bowl Pool Loading...", then "Having trouble connecting" with Try again after 10 seconds) instead of showing empty grids on a bad connection.
 - ESPN fills in the teams and kickoff time once the conference championships are over, and fills in scores every 5 minutes during the game. You can still pick teams or type scores yourself.
 
@@ -24,7 +25,7 @@ It uses the same Firebase project and commissioner login as the Packer pool (`~/
 npm install
 npm run demo   # http://localhost:5174, with a fake in-memory database. Commissioner password: "demo"
 npm run dev    # the real Firebase project
-npm test       # payout math, score protection, the key reader, plus ESPN parsing against last year's real Super Bowl
+npm test       # payout math, payment matching, score protection, the key reader, plus ESPN parsing against last year's real Super Bowl
 ```
 
 ## Publishing an update

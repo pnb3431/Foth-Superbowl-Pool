@@ -20,6 +20,26 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 - **Hand-typed scores and Sync ESPN not seen during a real game.** Covered by `npm test` and the demo copy only.
   Check: during the game, correct a finished quarter by hand; 10 minutes later it is unchanged.
 
+## Automatic payment tracking (built 2026-12-26, not live yet)
+
+- **Not live.** The site, the new database rule (in `~/foth-packer-pools/firestore.rules`, not committed or deployed) and the Gmail watcher all wait on Pete. Steps: `dev/gmail-watcher/SETUP.md`.
+  Check: the live site shows "You owe" after a claim, and Payments appears in the commissioner panel.
+
+- **Never run against real email or the real database.** The matching and the email reading are covered by `npm test` using the wording of real Venmo and PayPal emails from Pete's Gmail; both screens were used on the demo copy with made-up payments. The receiver was only run as far as its password check.
+  Check: step 3 of `dev/gmail-watcher/SETUP.md` (a real payment with the code turns a test square Paid).
+
+- **The watcher's "really from Venmo/PayPal" test is a guess at Gmail's wording.** It needs `dkim=pass` and the sender's domain in Gmail's authentication line. If that's wrong, every email lands under the Gmail label `Pool-Could-Not-Read` and nothing is marked.
+  Check: after the first real payment, the email has the label `Pool-Seen`.
+
+- **The Venmo link filling in the amount and note hasn't been tapped on a phone.** It is Venmo's usual pay link.
+  Check: on a phone with Venmo, tap "Pay with Venmo": the amount and code are filled in.
+
+- **A household on two phones sees two totals.** Each phone shows what it claimed, with the same code. Either total, or both together, is matched.
+  Check: none needed unless it confuses someone.
+
+- **Squares the commissioner enters have no pay screen**, and neither does a phone whose browser data was cleared. Those payments come in without a code and wait under "Needs your OK" when the Venmo or PayPal name is the name on the square.
+  Check: none needed.
+
 ## Game-day features (live since 2026-12-26, `4233ebc`)
 
 - **Live score not seen against a real game.** Checked on the demo copy with a faked in-progress game (banner, red square, red numbers, "Leading" in Your squares). The real thing can't be seen until kickoff; a Packers or playoff game can't stand in because the site only looks up the Super Bowl's date and teams.
