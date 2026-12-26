@@ -20,9 +20,6 @@ Known problems and unfinished items. Each has a quick check. Delete an item only
 - **Hand-typed scores and Sync ESPN not seen during a real game.** Covered by `npm test` and the demo copy only.
   Check: during the game, correct a finished quarter by hand; 10 minutes later it is unchanged.
 
-- **The PayPal button on the live site opens a broken link.** The PayPal box holds `paypal.me/PBailen` and the page adds `paypal.me/` again, giving `paypal.me/paypal.me%2FPBailen` (seen on the live page 2026-12-26). Fixed on branch `fix/paypal-link` (any of name, @name, paypal.me/name or a full link now works); not published yet.
-  Check: on the live site, the PayPal button's link is `https://paypal.me/PBailen`.
-
 ## Game-day features (live since 2026-12-26, `4233ebc`)
 
 - **Live score not seen against a real game.** Checked on the demo copy with a faked in-progress game (banner, red square, red numbers, "Leading" in Your squares). The real thing can't be seen until kickoff; a Packers or playoff game can't stand in because the site only looks up the Super Bowl's date and teams.
