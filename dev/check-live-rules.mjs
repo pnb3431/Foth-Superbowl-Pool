@@ -48,6 +48,10 @@ await expect('Super Bowl: visitor cannot read emails', false, () => getDocs(coll
 await expect('Super Bowl: no claiming a made-up grid', false, () => setDoc(doc(db, ...SB, 'years', year, 'grids', 'grid9', 'squares', '5'), { name: 'Rule Check', claimedBy: user.uid, timestamp: Date.now(), paid: false }));
 await expect('Super Bowl: no claiming square #101', false, () => setDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'squares', '100'), { name: 'Rule Check', claimedBy: user.uid, timestamp: Date.now(), paid: false }));
 await expect('Super Bowl: no claiming as already paid', false, () => setDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'squares', '99'), { name: 'Rule Check', claimedBy: user.uid, timestamp: Date.now(), paid: true }));
+await expect('Super Bowl: no claiming without adding to your claim count', false, () => setDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'squares', '98'), { name: 'Rule Check', claimedBy: user.uid, timestamp: Date.now(), paid: false }));
+await expect('Super Bowl: a claim count cannot start above 1', false, () => setDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'claimCounts', user.uid), { count: 5 }));
+await expect("Super Bowl: visitor cannot read someone else's claim count", false, () => getDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'claimCounts', 'someone-else')));
+await expect('Super Bowl: visitor can read their own claim count', true, async () => (await getDoc(doc(db, ...SB, 'years', year, 'grids', 'grid1', 'claimCounts', user.uid))).exists() ? 'has a count' : 'none yet');
 
 results.forEach(r => console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.label} — expected ${r.expected}, got ${r.got}${r.detail ? ` (${r.detail})` : ''}`));
 console.log(`\n${results.filter(r => r.ok).length}/${results.length} as expected`);
