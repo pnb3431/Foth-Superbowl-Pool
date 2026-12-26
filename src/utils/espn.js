@@ -86,3 +86,25 @@ export function finishedPeriodScores({ comp, event }, topAbbr, sideAbbr) {
   if (completed) result.final = { top: Number(top.score), side: Number(side.score) };
   return result;
 }
+
+// A period the commissioner typed or corrected by hand is saved with { manual: true };
+// automatic scores (the 5-minute job and the Sync button) never change it.
+const sameScore = (a, b) => String(a?.top) === String(b?.top) && String(a?.side) === String(b?.side);
+const hasValue = (v) => v !== '' && v !== undefined && v !== null;
+
+/**
+ * Which of ESPN's finished-period scores to save over what's recorded: only periods that
+ * differ and weren't typed by hand. `kept` lists hand-typed periods where ESPN disagrees.
+ */
+export function scoresToWrite(existing, fresh) {
+  const write = {};
+  const kept = [];
+  Object.entries(fresh).forEach(([period, score]) => {
+    const current = existing?.[period];
+    if (sameScore(current, score)) return;
+    // A hand-typed mark on a period with no score in it doesn't block ESPN.
+    if (current?.manual && (hasValue(current.top) || hasValue(current.side))) kept.push(period);
+    else write[period] = score;
+  });
+  return { write, kept };
+}

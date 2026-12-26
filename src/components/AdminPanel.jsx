@@ -1,4 +1,4 @@
-import { Settings, Eye, EyeOff, Shuffle, RefreshCw, Download, Copy, CalendarPlus } from 'lucide-react';
+import { Settings, Eye, Lock, LockOpen, RefreshCw, Download, Copy, CalendarPlus } from 'lucide-react';
 import CommitInput from './CommitInput';
 import { PERIODS, PERIOD_NAMES, formatMoney } from '../utils/pool';
 import { teamsInConference } from '../utils/teams';
@@ -23,8 +23,8 @@ function TeamSelect({ conf, value, onChange }) {
 
 export default function AdminPanel({
   year, game, updateGame, pullTeamsFromEspn,
-  grid, updateGridConfig, sold, paidCount, revealed, revealNumbers, hideNumbers, reshuffleNumbers,
-  scores, updateScore, syncLiveScores, topTeam, sideTeam, results, togglePaidOut,
+  grid, updateGridConfig, sold, paidCount, revealed, revealNumbers, unlockNumbers, canUnlock,
+  scores, updateScore, releaseScore, syncLiveScores, topTeam, sideTeam, results, togglePaidOut,
   paymentLinks, updatePaymentLink, copyEmails, startNextYear
 }) {
   return (
@@ -67,16 +67,21 @@ export default function AdminPanel({
           </p>
           <div className="flex flex-wrap gap-2">
             {revealed ? (
-              <button onClick={hideNumbers} className={`${button} bg-white border-2 border-slate-200 text-navy`}><EyeOff size={14} /> Hide numbers</button>
+              <>
+                <span className={`${button} bg-navy text-white`}><Lock size={14} /> Numbers locked</span>
+                {canUnlock && <button onClick={unlockNumbers} className={`${button} bg-white border-2 border-slate-200 text-navy`}><LockOpen size={14} /> Unlock</button>}
+              </>
             ) : (
               <button onClick={revealNumbers} className={`${button} ${sold >= 100 ? 'bg-gold text-navy' : 'bg-white border-2 border-gold text-navy'}`}>
                 <Eye size={14} /> Reveal numbers{sold < 100 ? ` (${100 - sold} unsold)` : ''}
               </button>
             )}
-            {grid.numbers && (
-              <button onClick={reshuffleNumbers} className={`${button} bg-white border-2 border-slate-200 text-navy`}><Shuffle size={14} /> Redraw numbers</button>
-            )}
           </div>
+          <p className="text-[11px] font-bold text-slate-500">
+            {!revealed ? 'Numbers are drawn when you reveal them, and sign-ups close.'
+              : canUnlock ? 'Revealed by mistake? Unlock works until the first score is in.'
+              : "A score is in, so these numbers can't be changed."}
+          </p>
         </div>
 
         {/* Scores */}
@@ -94,10 +99,16 @@ export default function AdminPanel({
                 <span className="text-xs font-black uppercase text-navy">{PERIOD_NAMES[p]}</span>
                 <CommitInput aria-label={`${PERIOD_NAMES[p]} ${topTeam.name} score`} type="number" min="0" inputMode="numeric" value={scores[p].top} onCommit={(v) => updateScore(p, 'top', v)} className={`${field} text-center`} />
                 <CommitInput aria-label={`${PERIOD_NAMES[p]} ${sideTeam.name} score`} type="number" min="0" inputMode="numeric" value={scores[p].side} onCommit={(v) => updateScore(p, 'side', v)} className={`${field} text-center`} />
+                {scores[p].manual && (
+                  <div className="col-span-3 -mt-1 flex items-center justify-between gap-2 text-[11px] font-bold text-amber-800">
+                    <span className="min-w-0">Typed by hand: automatic scores won&apos;t change it</span>
+                    <button type="button" onClick={() => releaseScore(p)} className="shrink-0 underline hover:text-amber-950">Use ESPN</button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
-          <p className="text-[11px] font-bold text-slate-500">Cumulative score at the end of each quarter. Final includes overtime. Scores also sync by themselves every 5 minutes during the game.</p>
+          <p className="text-[11px] font-bold text-slate-500">Cumulative score at the end of each quarter. Final includes overtime. Scores also sync by themselves every 5 minutes during the game, but never over one you typed.</p>
         </div>
 
         {/* Payouts for this grid */}

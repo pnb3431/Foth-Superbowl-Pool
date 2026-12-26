@@ -5,9 +5,11 @@ const listeners = new Set();
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const isPlainObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const INCREMENT = '__increment';
 const deepMerge = (target, source) => {
   const out = { ...(target || {}) };
   Object.entries(source).forEach(([k, v]) => {
+    if (isPlainObject(v) && INCREMENT in v) { out[k] = (Number(out[k]) || 0) + v[INCREMENT]; return; }
     out[k] = isPlainObject(v) && isPlainObject(out[k]) ? deepMerge(out[k], v) : clone(v);
   });
   return out;
@@ -38,7 +40,12 @@ export const getFirestore = () => ({});
 export const doc = (_db, ...segments) => ({ type: 'doc', path: segments.join('/'), id: segments[segments.length - 1] });
 export const collection = (_db, ...segments) => ({ type: 'collection', path: segments.join('/') });
 
-export const onSnapshot = (ref, next) => {
+export const increment = (n) => ({ [INCREMENT]: n });
+export const disableNetwork = async () => {};
+export const enableNetwork = async () => {};
+
+export const onSnapshot = (ref, ...args) => {
+  const next = args.find(a => typeof a === 'function');
   const listener = { fire: () => setTimeout(() => next(ref.type === 'doc' ? docSnap(ref.path) : collectionSnap(ref.path)), 0) };
   listeners.add(listener);
   listener.fire();

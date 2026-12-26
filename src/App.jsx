@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { getFirestore, doc, setDoc, onSnapshot, collection, updateDoc, writeBatch, getDocFromServer, getDocsFromServer } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, onSnapshot, collection, updateDoc, writeBatch, getDocFromServer, getDocsFromServer, increment, disableNetwork, enableNetwork } from 'firebase/firestore';
 import { CheckCircle, AlertTriangle, Info } from 'lucide-react';
 import Header from './components/Header';
 import GridPicker from './components/GridPicker';
@@ -11,11 +11,13 @@ import AdminPanel from './components/AdminPanel';
 import SquareFinder from './components/SquareFinder';
 import SquareGrid from './components/SquareGrid';
 import Modals from './components/Modals';
+import LoadingNotice from './components/LoadingNotice';
 import {
-  PERIODS, DEFAULT_GRIDS, emptyScores, shuffledNumbers, isRevealed, hasScore,
+  PERIODS, PERIOD_LABELS, DEFAULT_GRIDS, emptyScores, shuffledNumbers, isRevealed, hasScore,
   computeResults, soldCount, personKey, cleanName, formatMoney
 } from './utils/pool';
-import { findSuperBowl, teamsFromEvent, finishedPeriodScores } from './utils/espn';
+import { findSuperBowl, teamsFromEvent, finishedPeriodScores, scoresToWrite } from './utils/espn';
+import { confirmedOnly } from './utils/confirmed';
 import { teamInfo } from './utils/teams';
 
 // --- Firebase Setup (same project and commissioner login as the Packer pool) ---
@@ -43,6 +45,19 @@ const gridsCollection = (year) => collection(db, ...DATA, 'years', year, 'grids'
 const gridDoc = (year, gridId) => doc(db, ...DATA, 'years', year, 'grids', gridId);
 const gridCollection = (year, gridId, coll) => collection(db, ...DATA, 'years', year, 'grids', gridId, coll);
 const gridItemDoc = (year, gridId, coll, id) => doc(db, ...DATA, 'years', year, 'grids', gridId, coll, String(id));
+
+// Listens for data the page is built from, skipping answers the server hasn't confirmed
+// (on a bad connection Firestore reports "nothing there", which would draw empty grids).
+const listen = (what, ref, onData, onFail) => onSnapshot(ref, { includeMetadataChanges: true }, confirmedOnly(onData), (err) => {
+  console.error(`Error fetching ${what}:`, err);
+  onFail?.();
+});
+
+// How long to wait for the database before offering Try again.
+const SLOW_AFTER_MS = 10000;
+// One phone or computer can claim this many squares in each grid (the commissioner isn't
+// limited). Keep in step with sbMaxClaims() in ~/foth-packer-pools/firestore.rules.
+const MAX_CLAIMS_PER_VISITOR = 10;
 
 const GRID_IDS = Object.keys(DEFAULT_GRIDS);
 const DEFAULT_YEAR = '2027';
@@ -86,6 +101,10 @@ const App = () => {
   const [gridsSnap, setGridsSnap] = useState(untagged);
   const [squaresSnap, setSquaresSnap] = useState({});
   const [contactsSnap, setContactsSnap] = useState({});
+  const [claimCountsSnap, setClaimCountsSnap] = useState({});
+  const [connectTry, setConnectTry] = useState(0);
+  const [failedTry, setFailedTry] = useState(null);
+  const [slowKey, setSlowKey] = useState(null);
 
   const [currentGridId, setCurrentGridId] = useState(GRID_IDS.includes(_initParams.get('grid')) ? _initParams.get('grid') : GRID_IDS[0]);
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -152,53 +171,64 @@ const App = () => {
   // 2. Global config (active year, payment links)
   useEffect(() => {
     if (!user) return;
-    const unsubSettings = onSnapshot(globalConfigDoc('settings'), (snap) => {
+    const failed = () => setFailedTry(connectTry);
+    const unsubSettings = listen('settings', globalConfigDoc('settings'), (snap) => {
       setSettings(snap.exists() ? snap.data() : { activeYear: DEFAULT_YEAR });
-    }, (err) => {
-      console.error("Error fetching settings:", err);
-      setSettings({ activeYear: DEFAULT_YEAR });
-    });
+    }, failed);
     const unsubPayment = onSnapshot(globalConfigDoc('payment'), (snap) => {
       if (snap.exists()) setPaymentLinks(snap.data());
     }, (err) => console.error("Error fetching payments:", err));
     return () => { unsubSettings(); unsubPayment(); };
-  }, [user]);
+  }, [user, connectTry]);
 
   // 3. Year data: game info, scores, grid settings
   useEffect(() => {
     if (!user || !settings) return;
-    const unsubGame = onSnapshot(yearConfigDoc(year, 'game'), (snap) => {
+    const failed = () => setFailedTry(connectTry);
+    const unsubGame = listen('game', yearConfigDoc(year, 'game'), (snap) => {
       setGameSnap({ key: year, value: snap.exists() ? snap.data() : { date: SUPER_BOWL_DATES[year] || '', top: '', side: '' } });
-    }, (err) => console.error("Error fetching game:", err));
+    }, failed);
 
-    const unsubScores = onSnapshot(yearConfigDoc(year, 'scores'), (snap) => {
+    const unsubScores = listen('scores', yearConfigDoc(year, 'scores'), (snap) => {
       setScoresSnap({ key: year, value: snap.exists() ? snap.data() : {} });
-    }, (err) => console.error("Error fetching scores:", err));
+    }, failed);
 
-    const unsubGrids = onSnapshot(gridsCollection(year), (snapshot) => {
+    const unsubGrids = listen('grids', gridsCollection(year), (snapshot) => {
       setGridsSnap({ key: year, value: snapshotToMap(snapshot) });
-    }, (err) => console.error("Error fetching grids:", err));
+    }, failed);
 
     return () => { unsubGame(); unsubScores(); unsubGrids(); };
-  }, [user, settings, year]);
+  }, [user, settings, year, connectTry]);
 
   // 4. Squares for every grid (so the picker can show what's left and the finder can search them all)
   useEffect(() => {
     if (!user || !settings) return;
-    const unsubs = GRID_IDS.map(id => onSnapshot(gridCollection(year, id, 'squares'), (snapshot) => {
+    const unsubs = GRID_IDS.map(id => listen(`${id} squares`, gridCollection(year, id, 'squares'), (snapshot) => {
       setSquaresSnap(prev => ({ ...prev, [id]: { key: year, value: snapshotToMap(snapshot) } }));
-    }, (err) => console.error(`Error fetching ${id} squares:`, err)));
+    }, () => setFailedTry(connectTry)));
     return () => unsubs.forEach(u => u());
-  }, [user, settings, year]);
+  }, [user, settings, year, connectTry]);
 
   // 5. Participant emails — only the commissioner can read these.
   useEffect(() => {
     if (!isAdmin || !settings) return;
-    const unsubs = GRID_IDS.map(id => onSnapshot(gridCollection(year, id, 'contacts'), (snapshot) => {
+    const unsubs = GRID_IDS.map(id => listen(`${id} contacts`, gridCollection(year, id, 'contacts'), (snapshot) => {
       setContactsSnap(prev => ({ ...prev, [id]: { key: year, value: snapshotToMap(snapshot) } }));
-    }, (err) => console.error(`Error fetching ${id} contacts:`, err)));
+    }));
     return () => unsubs.forEach(u => u());
-  }, [isAdmin, settings, year]);
+  }, [isAdmin, settings, year, connectTry]);
+
+  // 5b. How many squares this visitor has claimed in each grid (see MAX_CLAIMS_PER_VISITOR).
+  // The database rules keep the real count; this is only so the page can say why.
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid || isAdmin || !settings) return;
+    const countKey = `${year}/${uid}`;
+    const unsubs = GRID_IDS.map(id => onSnapshot(gridItemDoc(year, id, 'claimCounts', uid), (snap) => {
+      setClaimCountsSnap(prev => ({ ...prev, [id]: { key: countKey, value: snap.exists() ? snap.data().count || 0 : 0 } }));
+    }, (err) => console.error(`Error fetching ${id} claim count:`, err)));
+    return () => unsubs.forEach(u => u());
+  }, [uid, isAdmin, settings, year]);
 
   // 6. The commissioner's visit creates whatever the year still needs. Sign-ups only work once
   // the settings and grid documents exist (the security rules check them). This asks the
@@ -231,6 +261,36 @@ const App = () => {
       seeded.current[year] = false;
     });
   }, [isAdmin, settings, year, isLocked]);
+
+  // Until every piece has loaded from the server, a grid can't be told apart from an empty one.
+  const boardReady = Boolean(settings) && gameSnap.key === year && scoresSnap.key === year && gridsSnap.key === year
+    && GRID_IDS.every(id => squaresSnap[id]?.key === year);
+  const waitKey = `${connectTry}/${year}`;
+  const connectionTrouble = authError || failedTry === connectTry || slowKey === waitKey;
+
+  useEffect(() => {
+    if (boardReady) return;
+    const timer = setTimeout(() => setSlowKey(waitKey), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [boardReady, waitKey]);
+
+  const retryConnection = async () => {
+    setAuthError(false);
+    setConnectTry(n => n + 1);
+    try {
+      // Drops a stuck connection so the next one starts right away.
+      await disableNetwork(db);
+      await enableNetwork(db);
+      if (!auth.currentUser) await signInAnonymously(auth);
+    } catch (err) {
+      console.error("Error reconnecting:", err);
+      if (!auth.currentUser) setAuthError(true);
+    }
+  };
+
+  const myClaims = isAdmin ? 0 : forKey(claimCountsSnap[currentGridId] || untagged, `${year}/${uid}`, 0);
+  const atClaimLimit = !isAdmin && myClaims >= MAX_CLAIMS_PER_VISITOR;
+  const claimLimitMessage = `You've claimed ${MAX_CLAIMS_PER_VISITOR} squares in ${grid.name} from this phone or computer. Ask the commissioner if you need more.`;
 
   const results = useMemo(() => computeResults(grid, scores, squares), [grid, scores, squares]);
 
@@ -295,6 +355,7 @@ const App = () => {
     if (claimed || (revealed && !isAdmin)) return setInspectedSquare(prev => (prev === squareId ? null : squareId));
     if (isLocked) return;
     if (!savedGrids[currentGridId]) return showToast("Sign-ups for this grid aren't open yet. Check back soon!", 'info');
+    if (atClaimLimit) return showToast(claimLimitMessage, 'error');
     setInspectedSquare(null);
     setSelectedSquare(squareId);
   };
@@ -326,7 +387,11 @@ const App = () => {
     if (revealed && !isAdmin) return showToast("Numbers are out, so this grid is closed.", 'error');
     const squareId = selectedSquare;
     if (squares[squareId]) return showToast("Someone just took that square!", 'error');
+    if (atClaimLimit) return showToast(claimLimitMessage, 'error');
     const batch = writeBatch(db);
+    // Each visitor's claims in a grid are counted, so one phone can't take the whole grid
+    // (the database rules check the same count). The commissioner isn't limited.
+    if (!isAdmin) batch.set(gridItemDoc(year, currentGridId, 'claimCounts', user.uid), { count: increment(1) }, { merge: true });
     batch.set(gridItemDoc(year, currentGridId, 'squares', squareId), {
       name: claimName,
       claimedBy: user.uid,
@@ -409,37 +474,46 @@ const App = () => {
 
   const anyScores = PERIODS.some(p => hasScore(scores[p].top) || hasScore(scores[p].side));
 
+  // Numbers are locked once revealed. A mistaken reveal can be undone only until the first
+  // score is in (the database rules enforce the same thing; keep the two in step).
+  const canUnlock = revealed && !anyScores;
+
   const revealNumbers = () => {
+    if (revealed) return;
     const sold = soldCount(squares);
-    if (sold < 100 && !window.confirm(`${grid.name} only has ${sold} of 100 squares sold. Sign-ups close when the numbers come out, and if an unsold square wins, its money rolls to the next quarter. Reveal anyway?`)) return;
+    const unsoldNote = sold < 100 ? `Only ${sold} of 100 squares are sold, and if an unsold square wins, its money rolls to the next quarter. ` : '';
+    if (!window.confirm(`Reveal ${grid.name}'s numbers? ${unsoldNote}Sign-ups close and the numbers are locked. You can unlock them only until the first score is in.`)) return;
     return attempt(async () => {
-      await setDoc(gridDoc(year, currentGridId), {
-        revealed: true,
-        // Never reveal a board without numbers — draw them on the way out.
-        ...(grid.numbers ? {} : { numbers: shuffledNumbers() })
-      }, { merge: true });
-      showToast(`${grid.name} numbers are out!`);
+      // Numbers are drawn on the way out, never before: grid documents are readable by everyone.
+      await setDoc(gridDoc(year, currentGridId), { revealed: true, numbers: shuffledNumbers() }, { merge: true });
+      showToast(`${grid.name} numbers are out and locked!`);
     }, "Error revealing numbers.");
   };
 
-  const hideNumbers = () => {
-    if (!window.confirm(`Hide ${grid.name}'s numbers and reopen sign-ups? The numbers are thrown out (so nobody can pick a square knowing them) and a new set is drawn when you reveal again.${anyScores ? " Winners will disappear until then." : ''}`)) return;
-    // Grid documents are readable by everyone, so hidden numbers can't stay stored while sign-ups are open.
-    return attempt(() => setDoc(gridDoc(year, currentGridId), { revealed: false, numbers: null }, { merge: true }), "Error hiding numbers.");
-  };
-
-  const reshuffleNumbers = () => {
-    if (!window.confirm(`Draw new numbers for ${grid.name}? ${revealed ? 'Everyone has already seen the current ones, and this changes who wins.' : 'This replaces the numbers that were drawn before.'}`)) return;
+  const unlockNumbers = () => {
+    if (!canUnlock) return;
+    if (!window.confirm(`Unlock ${grid.name}? Its numbers are thrown out and sign-ups reopen; a new set is drawn when you reveal again. Everyone may already have seen the current ones.`)) return;
     return attempt(async () => {
-      await setDoc(gridDoc(year, currentGridId), { numbers: shuffledNumbers() }, { merge: true });
-      showToast("New numbers drawn!");
-    }, "Error drawing numbers.");
+      await setDoc(gridDoc(year, currentGridId), { revealed: false, numbers: null }, { merge: true });
+      showToast("Numbers unlocked and hidden");
+    }, "Error unlocking numbers.");
   };
 
-  const updateScore = (p, team, val) => attempt(
-    () => setDoc(yearConfigDoc(year, 'scores'), { [p]: { [team]: val } }, { merge: true }),
-    "Error saving score."
-  );
+  // A score typed here is marked as hand-typed, so automatic scores won't change it.
+  // Clearing both boxes of a period hands it back to automatic scores.
+  const updateScore = (p, team, val) => {
+    const other = scores[p][team === 'top' ? 'side' : 'top'];
+    const manual = hasScore(val) || hasScore(other);
+    return attempt(
+      () => setDoc(yearConfigDoc(year, 'scores'), { [p]: { [team]: val, manual } }, { merge: true }),
+      "Error saving score."
+    );
+  };
+
+  const releaseScore = (p) => attempt(async () => {
+    await setDoc(yearConfigDoc(year, 'scores'), { [p]: { manual: false } }, { merge: true });
+    showToast("Automatic scores can update this one again. Press Sync ESPN to update it now.", 'info');
+  }, "Error saving score.");
 
   const togglePaidOut = (p) => {
     const newStatus = !grid.paidOut?.[p];
@@ -474,13 +548,17 @@ const App = () => {
       showToast("Fetching scores from ESPN...", 'info');
       const found = await findSuperBowl(game.date, game.top, game.side);
       if (!found) return showToast(`Couldn't find the game on ESPN for ${game.date}.`, 'error');
-      // Only finished periods are written, so in-progress quarters (and manual entries) aren't overwritten.
+      // Only finished periods are written, so in-progress quarters aren't overwritten.
       const newScores = finishedPeriodScores(found, game.top, game.side);
       if (Object.keys(newScores).length === 0) {
         return showToast(found.comp.status?.type?.state === 'pre' ? "The game hasn't started yet." : "No completed quarters yet.", 'info');
       }
-      await setDoc(yearConfigDoc(year, 'scores'), newScores, { merge: true });
-      showToast("Scores synced!");
+      // Scores typed by hand are left alone.
+      const { write, kept } = scoresToWrite(scores, newScores);
+      const keptNote = kept.length ? ` Kept your hand-typed ${kept.map(p => PERIOD_LABELS[p]).join(', ')}.` : '';
+      if (Object.keys(write).length === 0) return showToast(kept.length ? `Nothing changed.${keptNote}` : "Scores are already up to date.", 'info');
+      await setDoc(yearConfigDoc(year, 'scores'), write, { merge: true });
+      showToast(`Scores synced!${keptNote}`);
     } catch (e) {
       console.error(e);
       showToast("Error syncing scores.", 'error');
@@ -489,6 +567,8 @@ const App = () => {
 
   const copyEmails = async () => {
     try {
+      // On a bad connection the list isn't in yet; don't report that as "no emails".
+      if (!GRID_IDS.every(id => contactsSnap[id]?.key === year)) return showToast("Emails are still loading. Try again in a moment.", 'info');
       const emails = [...new Set(GRID_IDS.flatMap(id => Object.values(contactsByGrid[id]).map(c => c.email).filter(Boolean)))];
       if (emails.length === 0) return showToast("No emails yet!", 'info');
       await navigator.clipboard.writeText(emails.join(', '));
@@ -508,8 +588,9 @@ const App = () => {
     }, "Error starting the new year.");
   };
 
-  if (authError) return <div className="flex items-center justify-center h-screen bg-navy text-silver font-black text-xl tracking-widest uppercase italic text-center px-4">Couldn't connect to the pool. Please refresh to try again.</div>;
-  if (loading || !game || !savedGrids) return <div className="flex items-center justify-center h-screen bg-navy text-silver font-black text-xl animate-pulse tracking-widest uppercase italic">Super Bowl Pool Loading...</div>;
+  if (authError || loading || !boardReady || !game || !savedGrids) {
+    return <LoadingNotice trouble={connectionTrouble} message="Super Bowl Pool Loading..." onRetry={retryConnection} />;
+  }
 
   const toastStyle = toast && (TOAST_STYLES[toast.tone] || TOAST_STYLES.success);
   const paidCount = Object.values(squares).filter(s => s.paid).length;
@@ -564,8 +645,9 @@ const App = () => {
             paidCount={paidCount}
             revealed={revealed}
             revealNumbers={revealNumbers}
-            hideNumbers={hideNumbers}
-            reshuffleNumbers={reshuffleNumbers}
+            unlockNumbers={unlockNumbers}
+            canUnlock={canUnlock}
+            releaseScore={releaseScore}
             scores={scores}
             updateScore={updateScore}
             syncLiveScores={syncLiveScores}
