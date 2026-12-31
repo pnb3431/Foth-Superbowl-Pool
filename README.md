@@ -30,15 +30,13 @@ npm test       # payout math, payment matching, score protection, the key reader
 
 ## Publishing an update
 
-The site isn't connected to GitHub, so it's built on this Mac and uploaded:
+The site is linked to GitHub, and Netlify builds it automatically. All work is pushed to `dev`; merging `dev` into `main` and pushing `main` updates the live site:
 
 ```bash
-npx vite build && npx netlify-cli deploy --prod --no-build --dir dist --functions netlify/functions --site 0f7751fc-413f-4d24-af89-937e6dabc931
+git switch main && git merge --ff-only refs/heads/dev && git push origin main && git switch dev
 ```
 
-When the rules change too, deploy the rules first (from `~/foth-packer-pools`), then the site right after: the claim limit needs both.
-
-Keep `--no-build`. The Firebase API key is marked secret in Netlify, so a build run by the Netlify tool only sees it masked (`****`), and the page can't connect.
+When the rules change too, deploy the rules first (from `~/foth-packer-pools`), then publish the site right after: the claim limit needs both.
 
 ## Going live (one time)
 
